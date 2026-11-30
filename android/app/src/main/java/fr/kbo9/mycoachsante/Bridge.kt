@@ -135,12 +135,7 @@ class Bridge(private val a: MainActivity) {
         a.runOnUiThread { a.openTtsSettings() }
     }
 
-    /* ---------- ton planning (appli Planning dans My Coach) ---------- */
-    @JavascriptInterface
-    fun openPlanning() {
-        a.runOnUiThread { a.openPlanning() }
-    }
-
+    /* ---------- rappels datés selon le cycle de travail (l'appli Planning n'est plus incluse) ---------- */
     @JavascriptInterface
     fun planningOk(): Boolean = true
 }

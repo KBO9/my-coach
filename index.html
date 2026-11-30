@@ -3100,7 +3100,7 @@ function settingsHTML() {
   h += '<div class="lhd">Profil</div><div class="list">' + fieldRow('Prénom', 'text', 'profile.name', P.name, 'Facultatif') + fieldRow('Taille', 'num', 'profile.height', P.height, 'cm') + fieldRow('Date de naissance', 'date', 'profile.birth', P.birth) + fieldRow('Poids de départ', 'num', 'profile.startWeight', P.startWeight, 'kg') + fieldRow('Poids visé', 'num', 'profile.goal', P.goal, 'kg') + '</div>' + seg('sex', [['m', 'Homme'], ['f', 'Femme']], P.sex === 'f' ? 'f' : 'm') + '<div class="foot" style="margin-top:-4px">Âge et sexe servent à calculer ta dépense d’énergie et ta zone cardio.</div>';
   h += '<div class="lhd">Programme</div><div class="list">' + fieldRow('Début', 'date', 'profile.startDate', P.startDate) + fieldRow('Durée', 'num', 'profile.weeks', P.weeks, 'sem.') + '</div>';
   const PLM = T.mode === 'planning';
-  h += '<div class="lhd">Planning</div>' + seg('mode', [['planning', 'Mon planning'], ['fixed', 'Jours du coach'], ['rotation', 'Rotation']], T.mode) + '<div class="foot" style="margin-top:-4px">' + (PLM ? 'Tes séances suivent ton appli Planning : autour de tes horaires de service, avec un jour de repos par bloc de travail.' : T.mode === 'fixed' ? 'Dim jambes · Lun pec · Mar dos · Mer cardio · Jeu épaules · Ven cardio · Sam repos.' : 'La séance suivante vient quand tu as terminé la précédente : pratique si tes horaires de travail changent.') + '</div>';
+  h += '<div class="lhd">Planning</div>' + seg('mode', [['planning', 'Mon cycle 4/2'], ['fixed', 'Jours du coach'], ['rotation', 'Rotation']], T.mode) + '<div class="foot" style="margin-top:-4px">' + (PLM ? 'Tes séances suivent ton cycle 4/2 : autour de tes horaires de service, avec un jour de repos par bloc de travail.' : T.mode === 'fixed' ? 'Dim jambes · Lun pec · Mar dos · Mer cardio · Jeu épaules · Ven cardio · Sam repos.' : 'La séance suivante vient quand tu as terminé la précédente : pratique si tes horaires de travail changent.') + '</div>';
   if (PLM) h += plSettingsHTML();
   h += '<div class="lhd">' + (PLM ? 'Les jours OFF, je m’entraîne plutôt le' : 'Je m’entraîne plutôt le') + '</div>' + seg('train', [['matin', 'Matin'], ['aprem', 'Après-midi'], ['soir', 'Soir']], T.trainTime) + '<div class="list">' + fieldRow(PLM ? 'Coucher habituel' : 'Heure du coucher', 'time', 'settings.bedtime', T.bedtime) + '</div><div class="foot">' + (PLM ? 'Tes repas suivent les consignes du coach selon l’heure de ta séance et de ton service. Avant un service tôt, ton coucher avance pour garder 7 h de sommeil ; après un service tard, le dîner se prend en rentrant.' : 'Ton planning de repas suit les consignes du coach selon l’heure de ta séance, et le dîner se cale 1 h 30 à 2 h avant de dormir.') + '</div>';
   h += '<div class="lhd">Séance</div><div class="list">' + swRow('Repos automatique', 'restAuto', 'Lance le chrono à chaque série validée') + swRow('Sons', 'sound') + swRow('Vibrations', 'haptics') + swRow('Garder l’écran allumé', 'keepAwake') + '</div>';
@@ -3111,7 +3111,7 @@ function settingsHTML() {
     '<div class="foot">' + (T.voice && NAT_TTS ? 'Voix naturelle d’Android : elle parle écran verrouillé, et ta musique baisse le temps de la phrase au lieu de s’arrêter.' : T.voice ? (T.voiceMix ? 'La voix se mélange à ta musique tant que l’écran est allumé.' : 'La voix est préparée comme une piste audio : elle continue écran verrouillé, écouteurs branchés. Pendant un repos ou un minuteur, une musique lancée depuis une autre appli se met en pause.') : 'Une voix d’homme grave annonce tes repos, tes séries et les phases de tes minuteurs.') + '</div>';
   h += '<div class="lhd">Nutrition</div><div class="list"><div class="row"><div class="rt"><div class="t1">Objectif d’eau</div><div class="t2">' + T.waterGoal + ' verres de ' + (T.glass / 10) + ' cl</div></div><div class="stepper"><button data-act="waterGoal" data-d="-1" aria-label="Moins">' + ic('minus') + '</button><span class="sv">' + num(T.waterGoal * T.glass / 1000, 1) + NB + 'L</span><button data-act="waterGoal" data-d="1" aria-label="Plus">' + ic('plus') + '</button></div></div>' + swRow('Compléments optionnels', 'optSupps', 'Multivitamines, D3-K2, vitamine C') + '</div>';
   h += '<div class="lhd">Apparence</div>' + seg('theme', [['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']], T.theme);
-  if (NATIVE && PLM) h += '<div class="lhd">Rappels</div><div class="list">' + swRow('Notifications de rappel', 'notifs', 'Séance, pesée et coucher, selon ton planning') + swRow('Rappel du coucher', 'remindBed', 'La veille d’un service tôt') + fieldRow('Pesée les autres jours', 'time', 'settings.remindWeigh', T.remindWeigh) + '</div><div class="foot">Séance : 30 min avant l’heure conseillée. Pesée : au réveil les jours de service tôt. ' + (NAT_PL ? 'Rappels prévus sur 14 jours et recalculés à chaque changement de ton planning.' : 'Mets à jour l’appli Android pour des rappels au jour près.') + '</div>';
+  if (NATIVE && PLM) h += '<div class="lhd">Rappels</div><div class="list">' + swRow('Notifications de rappel', 'notifs', 'Séance, pesée et coucher, selon ton planning') + swRow('Rappel du coucher', 'remindBed', 'La veille d’un service tôt') + fieldRow('Pesée les autres jours', 'time', 'settings.remindWeigh', T.remindWeigh) + '</div><div class="foot">Séance : 30 min avant l’heure conseillée. Pesée : au réveil les jours de service tôt. ' + (NAT_PL ? 'Rappels prévus sur 14 jours, selon ton cycle 4/2.' : 'Mets à jour l’appli Android pour des rappels au jour près.') + '</div>';
   else if (NATIVE) h += '<div class="lhd">Rappels</div><div class="list">' + swRow('Notifications de rappel', 'notifs', 'Séance et pesée, à l’heure choisie') + fieldRow('Séance', 'time', 'settings.remindTrain', T.remindTrain) + fieldRow('Pesée', 'time', 'settings.remindWeigh', T.remindWeigh) + '</div><div class="foot">À la fin de chaque repos, une notification « C’est reparti » s’affiche aussi quand le téléphone est verrouillé.</div>';
   else h += '<div class="lhd">Rappels</div><div class="list">' + fieldRow('Séance', 'time', 'settings.remindTrain', T.remindTrain) + fieldRow('Pesée', 'time', 'settings.remindWeigh', T.remindWeigh) + '<div class="row tap" data-act="ics"><span class="tile" style="--c:#FF453A">' + ic('bell') + '</span><div class="rt"><div class="t1" style="color:var(--blue)">Ajouter à mon calendrier</div></div></div></div><div class="foot">Les rappels sont créés dans le calendrier de ton téléphone : ils sonnent même quand l’app est fermée.</div>';
   if (NATIVE) {
@@ -4554,7 +4554,7 @@ const PL_TT = { matin: '10:00', aprem: '15:00', soir: '18:30' };
 const PL_LAB = { rps: 'OFF', cp: 'Congé payé', conge: 'Congé', css: 'Congé sans solde' };
 const PL = { raw: undefined, data: null, sig: '-', hol: {}, wk: null, wkKey: '' };
 let PL_WIN = { t: '', keys: [] };
-const NAT_PL = NATIVE && typeof window.MCNative.openPlanning === 'function'; // appli Android ≥ 2.4
+const NAT_PL = NATIVE && (typeof window.MCNative.planningOk === 'function' || typeof window.MCNative.openPlanning === 'function'); // appli Android ≥ 2.4 : rappels datés
 
 function plMin(t) { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; }
 function plHM(m) { m = ((Math.round(m) % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
@@ -4581,7 +4581,8 @@ function plHol(y) {
 }
 
 /* ---------- lecture du planning ---------- */
-function plRaw() { try { return localStorage.getItem(PL_KEY); } catch (e) { return null; } }
+/* L'appli Planning n'est plus reliée (le planning détaillé est dans Mes Finances) : My Coach suit le cycle 4/2. */
+function plRaw() { return null; }
 function plParse(raw) {
   if (!raw) return null;
   try { const o = JSON.parse(raw); return o && o.days && typeof o.days === 'object' ? { days: o.days, set: o.set || {} } : null; } catch (e) { return null; }
@@ -4801,11 +4802,8 @@ function plStatus() {
 function plSettingsHTML() {
   const st = plStatus();
   let h = '<div class="list ic">';
-  if (NATIVE && !NAT_PL) h += '<a class="row tap" href="' + SANTE_APK + '"><span class="tile" style="--c:#A0618D">' + ic('down') + '</span><div class="rt"><div class="t1">Mon planning dans l’appli</div><div class="t2">Mets à jour l’appli Android pour l’ouvrir ici</div></div>' + ic('chev', 'chev') + '</a>';
-  else h += row('cal', '#A0618D', 'Mon planning', st.t2, 'planOpen');
-  h += row('list', '#0A84FF', 'Mes 2 prochaines semaines', 'Services, séances et heures conseillées', 'weekPlan');
-  if (NATIVE) h += row('swap', '#5E5CE6', 'Transférer mon planning de Firefox', 'Une seule fois, en 3 gestes', 'planHelp');
-  h += '</div><div class="foot">' + (st.linked ? 'Chaque changement dans ton planning (échange, congé, renfort, horaires) met tes séances, tes repas et tes rappels à jour tout seuls.' : 'En attendant ton planning, My Coach suit ton cycle 4/2 (mêmes horaires que dans l’appli Planning). Ouvre-le une fois ici pour le relier.') + '</div>';
+  h += row('list', '#0A84FF', 'Mes 2 prochaines semaines', st.t2.replace('Cycle 4/2 automatique · ', '').replace(/^./, c => c.toUpperCase()), 'weekPlan');
+  h += '</div><div class="foot">My Coach suit ton cycle 4/2 tout seul : 4 jours de service, 2 jours OFF, avec les horaires prévus de chaque grille.</div>';
   return h;
 }
 function plOpen() {
@@ -4925,7 +4923,7 @@ function plMirror() {
 }
 /* téléphone neuf ou appli réinstallée : le planning revient de la sauvegarde */
 function plRestore() {
-  if (plRaw()) return false;
+  return false;
   const m = S.planning; if (!m || typeof m.raw !== 'string' || !plParse(m.raw)) return false;
   try { localStorage.setItem(PL_KEY, m.raw); return true; } catch (e) { return false; }
 }

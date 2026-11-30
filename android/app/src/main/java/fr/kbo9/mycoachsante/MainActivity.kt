@@ -173,15 +173,6 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    /** Ton planning, dans l'appli (même stockage que My Coach). */
-    fun openPlanning() {
-        try {
-            startActivity(Intent(this, PlanningActivity::class.java))
-        } catch (e: Exception) {
-            js("window.toast && toast('Impossible d’ouvrir le planning', 'x', 'var(--red)')")
-        }
-    }
-
     /** Liens : My Coach reste dans l'appli, le reste s'ouvre dans l'appli adaptée. */
     private fun handleUrl(u: Uri): Boolean {
         val scheme = u.scheme ?: return false
