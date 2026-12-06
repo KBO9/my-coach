@@ -407,6 +407,39 @@ html[data-theme=light] .hero::before{opacity:.75}
 .xgoal .ico{font-size:16px;color:var(--c);margin-top:0;flex:none}
 .xgoal.up{background:rgba(48,209,88,.13)}
 .xgoal.up .ico{color:var(--green)}
+.xt.tap{cursor:pointer;border-radius:8px}
+.xt.tap:active{opacity:.6}
+.xinf{display:inline-block;font-size:14px;color:var(--t3);vertical-align:-1px;margin-left:1px;stroke-width:2.2}
+.ico.inl{display:inline-block;vertical-align:-.14em}
+.wkp .t1{font-size:16px}
+/* fiche d'exercice */
+.fx-top{padding:4px 20px 14px}
+.fx-n{font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.1;margin-top:4px}
+.fx-mus{display:flex;gap:14px;align-items:center}
+.fx-mus svg{width:112px;flex:none}
+.fx-note{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.42}
+.fx-note .ico{font-size:18px;color:var(--c);flex:none;margin-top:1px}
+.fx{padding:3px 16px}
+.fx-i{display:flex;gap:12px;align-items:flex-start;padding:11px 0}
+.fx-i+.fx-i{border-top:.5px solid var(--sep)}
+.fx-i .tile{margin-top:2px}
+.fx-k{font-size:12px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.04em}
+.fx-v{font-size:15px;line-height:1.42;margin-top:2px}
+.xgoal.fx-goal{margin:0 16px 12px}
+.fx-c{padding:8px 16px}
+.fx-p{font-size:15px;line-height:1.45;padding:4px 0}
+.fx-ol{list-style:none;margin:0;padding:0;counter-reset:fx}
+.fx-ol li{counter-increment:fx;position:relative;padding:7px 0 7px 36px;font-size:15px;line-height:1.42}
+.fx-ol li::before{content:counter(fx);position:absolute;left:0;top:6px;width:24px;height:24px;border-radius:8px;background:rgba(var(--crgb),.16);color:var(--c);font-size:13px;font-weight:800;display:grid;place-items:center;font-family:var(--font-r)}
+.fx-ul{list-style:none;margin:0;padding:0}
+.fx-ul li{position:relative;padding:6px 0 6px 28px;font-size:15px;line-height:1.42}
+.fx-ul li .ico{position:absolute;left:0;top:8px;font-size:17px;stroke-width:2.4}
+.fx-ul.set .ico{color:var(--c)}
+.fx-ul.bad .ico{color:var(--red)}
+.fx-ul.good .ico{color:var(--green)}
+/* changer de jour, bibliothèque */
+.row .mvb{color:var(--blue);margin-left:4px}
+.row .pki{width:32px;height:32px;font-size:17px;color:var(--t2);margin-right:2px}
 .xpal{margin-top:8px;width:100%;display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:13px;background:var(--fill3);font-size:13px;color:var(--t2);text-align:left}
 .xpal .ico{font-size:15px;color:var(--yellow)}
 html[data-theme=light] .xpal .ico{color:#C99700}
@@ -1226,7 +1259,7 @@ function defaults() {
     profile: { name: '', height: 175, startWeight: 90, goal: 80, startDate: t, weeks: 12, birth: '', sex: 'm' },
     settings: { mode: 'fixed', trainTime: 'soir', bedtime: '23:30', restAuto: true, sound: true, haptics: true, keepAwake: true, theme: 'auto', optSupps: false, waterGoal: 10, glass: 250, remindTrain: '18:00', remindWeigh: '07:30', voice: true, voiceNames: true, voiceCheer: true, voiceMix: false, notifs: true, stepGoal: 8000, remindBed: true },
     weights: [], measures: [], days: {}, sessions: [], active: null, awards: {}, cheats: [], shop: {}, fastLog: [], rot: 0,
-    prog: {}, customEx: {}, steps: {}, coach: { adj: 0, log: [], snooze: '' }, plan: { sig: null, at: 0 }, savedAt: 0
+    prog: {}, customEx: {}, steps: {}, coach: { adj: 0, log: [], snooze: '' }, plan: { sig: null, at: 0 }, moves: {}, savedAt: 0
   };
 }
 function migrateOld(s) {
@@ -1293,12 +1326,28 @@ function planFor(k) {
     const done = sessionsOn(k)[0];
     if (done) return SESS[done.tpl] || SESS.repos;
     if (k < t) return SESS.repos;
-    if (S.settings.mode === 'planning') return plSession(k); // voir MON PLANNING
-    if (k === t) return S.active ? SESS[S.active.tpl] : SESS[ROT[S.rot % ROT.length]];
-    const off = diffDays(t, k) - (sessionsOn(t).length ? 1 : 0);
-    return SESS[ROT[(S.rot + Math.max(0, off)) % ROT.length]];
+    return seqSession(k); // voir MES JOURS (et MON PLANNING pour les jours de repos)
   }
-  return SESS[SCHED[parseD(k).getDay()]];
+  const mv = moveOf(k); // séance déplacée ce jour-là (Changer de jour)
+  return SESS[mv || schedArr()[parseD(k).getDay()]];
+}
+/* modes planning et rotation : la suite du coach, jour après jour, avec tes déplacements.
+   Un jour déplacé compte comme une séance de la suite : les autres jours ne bougent pas. */
+function seqSession(k) {
+  const t = dkey(), PLM = S.settings.mode === 'planning';
+  if (k === t && S.active) return SESS[S.active.tpl] || SESS.repos;
+  let p = S.rot, s = null;
+  for (let d = t, g = 0; g < 400; d = addDays(d, 1), g++) {
+    s = null;
+    if (!(d === t && sessionsOn(t).some(x => isTrain(SESS[x.tpl])))) {
+      const mv = moveOf(d);
+      if (mv) { s = SESS[mv]; if (isTrain(s)) p++; }
+      else if (PLM && wkRest(d)) s = SESS.repos;
+      else { s = SESS[ROT[p % ROT.length]]; p++; }
+    }
+    if (d >= k) break;
+  }
+  return s || SESS.repos;
 }
 function dataStart() {
   let k = S.profile.startDate;
@@ -1995,11 +2044,11 @@ function heroCard(k) {
     if (S.settings.mode === 'planning') {
       const nt = plNextTrain(k);
       return '<div class="hero" style="' + cs(SESS.repos) + ';--c:#8E8E93"><div class="bm">' + bodySVG([], '#8E8E93') + '</div><div class="eb">' + eb + '</div><div class="tt">Récupération</div><div class="mt">Marche légère, étirements doux et une vraie nuit de sommeil.</div><div class="pln">' + esc(plHeroLine(k)) + '</div>' +
-        (nt ? '<div class="cta"><button class="btn btn-s btn-f" data-act="sessionDetail" data-id="' + nt.s.id + '">' + cap(plDayName(nt.k)) + ' : ' + nt.s.name + ic('chev') + '</button></div>' : '') + '</div>';
+        (nt ? '<div class="cta"><button class="btn btn-s btn-f" data-act="sessionDetail" data-id="' + nt.s.id + '" data-k="' + nt.k + '">' + cap(plDayName(nt.k)) + ' : ' + nt.s.name + ic('chev') + '</button></div>' : '') + '</div>';
     }
     const tm = planFor(addDays(k, 1));
     return '<div class="hero" style="' + cs(SESS.repos) + ';--c:#8E8E93"><div class="bm">' + bodySVG([], '#8E8E93') + '</div><div class="eb">' + eb + '</div><div class="tt">Récupération</div><div class="mt">Marche légère, étirements doux et une vraie nuit de sommeil : c’est au repos que le muscle se construit.</div>' +
-      '<div class="cta"><button class="btn btn-s btn-f" data-act="sessionDetail" data-id="' + tm.id + '">Demain : ' + tm.name + ic('chev') + '</button></div></div>';
+      (isTrain(tm) ? '<div class="cta"><button class="btn btn-s btn-f" data-act="sessionDetail" data-id="' + tm.id + '" data-k="' + addDays(k, 1) + '">Demain : ' + tm.name + ic('chev') + '</button></div>' : '') + '</div>';
   }
   const s = done ? SESS[done.tpl] : (act ? SESS[act.tpl] : p);
   let cta;
@@ -2009,7 +2058,7 @@ function heroCard(k) {
     const st = setsOf(act);
     cta = '<div class="cta"><button class="btn btn-c" data-act="openWorkout">' + ic('play') + 'Reprendre</button><span class="chip c num" data-elapsed="1">' + clock((Date.now() - act.start) / 1000) + '</span><span class="chip">' + st.d + '/' + st.n + '</span></div>';
   } else {
-    cta = '<div class="cta"><button class="btn btn-c" data-act="startSession" data-id="' + s.id + '">' + ic('play') + 'Commencer</button><button class="btn btn-s btn-f" data-act="sessionDetail" data-id="' + s.id + '">Détails</button></div>';
+    cta = '<div class="cta"><button class="btn btn-c" data-act="startSession" data-id="' + s.id + '">' + ic('play') + 'Commencer</button><button class="btn btn-s btn-f" data-act="sessionDetail" data-id="' + s.id + '" data-k="' + k + '">Détails</button></div>';
   }
   return '<div class="hero" style="' + cs(s) + '"><div class="bm">' + bodySVG(s.muscles, s.color) + '</div><div class="eb">' + eb + '</div><div class="tt">' + s.name + '</div><div class="mt">' + s.ex.length + ' exercices · ' + s.nsets + ' séries<br>≈ ' + s.est + NB + 'min</div>' + (S.settings.mode === 'planning' && !done ? '<div class="pln">' + esc(plHeroLine(k)) + '</div>' : '') + cta + '</div>';
 }
@@ -2094,7 +2143,8 @@ function vTrain() {
   h += '<div class="card"><div class="ch">' + ic('cal') + 'Cette semaine<span class="r">' + n + ' / ' + tg + ' séances</span></div><div class="prog-line"><div class="bar" style="--c:var(--accent)"><i style="' + barW('wkp', n / tg) + '"></i></div></div>' +
     '<div class="tiny" style="margin-top:10px">' + (W && w > 0 ? 'Programme de ' + W + ' semaines · ' + (w <= W ? 'encore ' + plural(W - w + 1, 'semaine') : 'objectif dépassé, continue !') : '') + '</div></div>';
   h += weekStrip();
-  h += '<div class="sec"><h2>Musculation</h2><span class="sub">' + (S.settings.mode === 'rotation' ? 'Mode rotation' : S.settings.mode === 'planning' ? 'Selon ton planning' : 'Programme du coach') + '</span></div>';
+  h += '<div class="list ic">' + row('swap', '#5E5CE6', 'Changer le jour d’une séance', 'Tes 2 prochaines semaines', 'weekPlan') + (S.settings.mode === 'fixed' ? row('cal', '#0A84FF', 'Mes jours d’entraînement', (schedEdited() ? 'Personnalisés' : 'Ceux du coach') + ' · touche pour les changer', 'schedOpen') : '') + '</div>';
+  h += '<div class="sec"><h2>Musculation</h2><span class="sub">' + (S.settings.mode === 'rotation' ? 'Mode rotation' : S.settings.mode === 'planning' ? 'Selon ton cycle 4/2' : schedEdited() ? 'Tes jours' : 'Programme du coach') + '</span></div>';
   TRAIN_ORDER.filter(id => SESS[id].kind === 'muscu').forEach(id => { h += sessionCard(SESS[id]); });
   h += '<div class="sec"><h2>Cardio</h2><span class="sub">Sans impact pour le dos</span></div>';
   TRAIN_ORDER.filter(id => SESS[id].kind === 'cardio').forEach(id => { h += sessionCard(SESS[id]); });
@@ -2108,14 +2158,14 @@ function vTrain() {
   return h;
 }
 function sessionCard(s) {
-  const days = SCHED.map((x, i) => x === s.id ? JOURS[i] : null).filter(Boolean);
+  const A = schedArr(), days = WEEK_ORDER.filter(i => A[i] === s.id).map(i => JOURS[i]);
   const last = S.sessions.filter(x => x.tpl === s.id).pop();
-  const tag = S.settings.mode === 'fixed' ? cap(days.join(' & ')) : (s.kind === 'cardio' ? 'Cardio' : 'Musculation');
+  const tag = S.settings.mode === 'fixed' ? (days.length ? cap(days.join(' & ')) : 'Hors de ta semaine') : (s.kind === 'cardio' ? 'Cardio' : 'Musculation');
   return '<div class="card scard tap" style="' + cs(s) + '" data-act="sessionDetail" data-id="' + s.id + '"><div class="st"><div class="se">' + tag + '</div><div class="scn">' + s.name + '</div><div class="sm">' + s.ex.length + ' exercices · ≈ ' + s.est + NB + 'min' + (last ? '<br>Dernière : ' + relDay(last.date).toLowerCase() : '<br>' + s.sub) + '</div></div><div class="bmw">' + bodySVG(s.muscles, s.color) + '</div></div>';
 }
 
 /* ---------------- NUTRITION ---------------- */
-function todayTT(k) { const r = day(k); if (r.tt) return r.tt; if (S.settings.mode === 'planning') return wkFor(k || dkey()).tt; return planFor(k).kind === 'rest' ? 'off' : S.settings.trainTime; }
+function todayTT(k) { k = k || dkey(); const r = day(k), mv = moveOf(k); if (r.tt && !(mv && (r.tt === 'off') === isTrain(SESS[mv]))) return r.tt; if (S.settings.mode === 'planning') return wkFor(k || dkey()).tt; return planFor(k).kind === 'rest' ? 'off' : S.settings.trainTime; }
 function timelineItems(tt) {
   const din = dinnerTime();
   if (tt === 'matin') return [{ tr: 1, t: 'Le matin' }, { m: 'snack', t: '1 h après l’entraînement' }, { m: 'dej', t: 'Entre 12:00 et 15:00' }, { m: 'din', t: 'Vers ' + din + ' · 1 h 30 à 2 h avant de dormir' }];
@@ -2365,15 +2415,17 @@ function prevTxt(ex, p) {
 }
 
 /* ---------- détail avant de commencer ---------- */
-let EDIT_PROG = null;
+let EDIT_PROG = null, DETAIL_K = '';
 function isAdded(e, k) { return !(e.coach && (DEF_EX[k] || []).indexOf(e.id) >= 0); }
-function sessionDetail(id, edit) {
+/* k (facultatif) : le jour où la séance est prévue, pour pouvoir la changer de jour */
+function sessionDetail(id, edit, k) {
   const s = SESS[id];
   if (!s) return;
-  if (!isTrain(s)) { daySheetRest(); return; }
+  if (!isTrain(s)) { restDaySheet(k); return; }
   if (sheetOpen('detail')) closeSheet('detail');
   EDIT_PROG = edit ? id : null;
-  openSheet({ id: 'detail', cls: 'full', render: () => detailHTML(s), onClose: () => { EDIT_PROG = null; } });
+  DETAIL_K = k && planFor(k).id === id ? k : '';
+  openSheet({ id: 'detail', cls: 'full', render: () => detailHTML(s), onClose: () => { EDIT_PROG = null; DETAIL_K = ''; } });
 }
 function editHTML(s) {
   const ids = progIds(s.id);
@@ -2399,10 +2451,11 @@ function detailHTML(s) {
     const w = WARM[s.warm];
     h += '<div class="card" style="display:flex;gap:12px;align-items:center"><span class="tile lg" style="--c:#FF453A">' + ic('flame') + '</span><div style="flex:1;min-width:0"><div style="font-weight:600">' + w.name + '</div><div class="tiny" style="margin-top:2px;line-height:1.35">' + w.tip + '</div></div><a class="ib" href="' + w.vid + '" target="_blank" rel="noopener" aria-label="Vidéo d’échauffement" style="color:#FF453A">' + ic('video') + '</a></div>';
   }
-  h += '<div class="list exl">' + s.ex.map((e, i) => {
+  if (DETAIL_K && planFor(DETAIL_K).id === s.id && canMove(DETAIL_K)) h += '<div class="list ic">' + row('swap', '#5E5CE6', 'Prévue ' + plDayName(DETAIL_K), 'Changer de jour', 'moveDay', ' data-k="' + DETAIL_K + '"') + '</div>';
+  h += '<div class="lhd">Exercices · touche pour la fiche complète</div><div class="list exl">' + s.ex.map((e, i) => {
     const last = lastPerf(e.id);
     const lp = last ? (e.mode ? last.sets.map(x => x.r).join(' · ') + NB + (e.mode === 'sec' ? 's' : 'min') : (last.best.w > 0 ? 'Meilleure série : ' + kg(last.best.w) + NB + 'kg × ' + last.best.r : 'Dernière fois : ' + last.sets.map(x => x.r).join(' · ') + ' reps')) : '';
-    return '<div class="row tap" data-act="exDetail" data-id="' + e.id + '"><span class="exn">' + (i + 1) + '</span><div class="rt"><div class="t1" style="font-size:16px;font-weight:600">' + esc(e.n) + (e.ss ? ' <span class="chip" style="background:rgba(191,90,242,.16);color:var(--purple)">Superset</span>' : '') + (isAdded(e, s.id) ? ' <span class="chip c">Ajouté</span>' : '') + '</div><div class="t2">' + esc(e.eq) + ' · ' + schemeX(e) + (e.unit ? ' · ' + e.unit : '') + '</div>' +
+    return '<div class="row tap" data-act="exInfo" data-id="' + e.id + '"><span class="exn">' + (i + 1) + '</span><div class="rt"><div class="t1" style="font-size:16px;font-weight:600">' + esc(e.n) + (e.ss ? ' <span class="chip" style="background:rgba(191,90,242,.16);color:var(--purple)">Superset</span>' : '') + (isAdded(e, s.id) ? ' <span class="chip c">Ajouté</span>' : '') + '</div><div class="t2">' + esc(e.eq) + ' · ' + schemeX(e) + (e.unit ? ' · ' + e.unit : '') + '</div>' +
       (e.note ? '<div class="t2" style="margin-top:4px;color:var(--t2)">' + esc(e.note) + '</div>' : '') + (lp ? '<div class="t2" style="margin-top:4px;color:var(--c);font-weight:600">' + lp + '</div>' : '') +
       (e.vid ? '<a class="vlink" href="' + e.vid + '" target="_blank" rel="noopener">' + ic('video') + 'Démo du coach' + (e.vidNote ? ' · ' + e.vidNote : '') + '</a>' : '') + '</div></div>';
   }).join('') + '<div class="row tap" data-act="detailEdit" data-id="' + s.id + '"><span class="addb">' + ic('edit') + '</span><div class="rt"><div class="t1" style="color:var(--blue);font-weight:500;font-size:16px">Modifier les exercices</div><div class="t2">Ajouter, retirer ou réordonner</div></div></div></div>';
@@ -2517,7 +2570,7 @@ function exCard(a, i) {
   const unitH = ex.mode === 'sec' ? 'Sec' : ex.mode === 'min' ? 'Min' : 'Reps';
   const kgH = time || ex.load === 'pdc' ? '' : (ex.load === 'lest' ? '+kg' : 'kg');
   let h = '<div class="xcard' + (ex.ss ? ' ss' : '') + (done ? ' alldone' : '') + '" data-ex="' + i + '">' + (ex.ss ? '<span class="ss-tag">SUPERSET</span>' : '');
-  h += '<div class="xh"><div class="xi">' + (done ? ic('check') : pos) + '</div><div class="xt"><div class="xn">' + esc(ex.n) + '</div><div class="xs">' + esc(ex.eq) + ' · ' + schemeX(ex) + (ex.unit ? ' · ' + ex.unit : '') + (ae.added ? ' · <span style="color:var(--blue)">ajouté</span>' : '') + '</div></div><button class="ib" data-act="exMenu" data-i="' + i + '" aria-label="Options de l’exercice">' + ic('more') + '</button></div>';
+  h += '<div class="xh"><div class="xi">' + (done ? ic('check') : pos) + '</div><div class="xt tap" data-act="exInfo" data-id="' + ex.id + '"><div class="xn">' + esc(ex.n) + ' ' + ic('info', 'xinf') + '</div><div class="xs">' + esc(ex.eq) + ' · ' + schemeX(ex) + (ex.unit ? ' · ' + ex.unit : '') + (ae.added ? ' · <span style="color:var(--blue)">ajouté</span>' : '') + '</div></div><button class="ib" data-act="exMenu" data-i="' + i + '" aria-label="Options de l’exercice">' + ic('more') + '</button></div>';
   if (ex.note) h += '<div class="xnote">' + ic('info') + '<span>' + esc(ex.note) + '</span></div>';
   if (goal) h += '<div class="xgoal' + (goal.k === 'up' ? ' up' : '') + '">' + ic(goal.k === 'up' ? 'arrowUp' : goal.k === 'dl' ? 'later' : 'target') + '<span>' + goal.t + '</span></div>';
   if (ae.pal && ae.pal.length) {
@@ -2731,7 +2784,7 @@ function finishWorkout() {
   const vol = ex.reduce((t, e) => t + (EXI[e.id].mode ? 0 : e.sets.reduce((b, x) => b + x.w * x.r, 0)), 0);
   const sess = { id: a.id, tpl: a.tpl, kind: s.kind, date: a.date, start: a.start, end: end, dur: Math.round((end - a.start) / 1000), ex: ex, vol: Math.round(vol), nsets: ex.reduce((n, e) => n + e.sets.length, 0), prs: prs, warm: !!a.warm.done };
   S.sessions.push(sess);
-  if (S.settings.mode !== 'fixed') advanceRot(a.tpl);
+  if (S.settings.mode !== 'fixed') { if (moveOf(a.date) === a.tpl) S.rot = (S.rot + 1) % ROT.length; else advanceRot(a.tpl); } // séance déplacée : la suite continue comme prévu
   S.active = null; save(true);
   stopRest(); keepAwake(false);
   closeAll(); renderMini(); refresh();
@@ -2828,9 +2881,9 @@ function exActions(ex) {
 function exDetailHTML(id) {
   const ex = EXI[id], s = SESS[ex.tpl] || SESS.repos, H = exHistory(id), rec = exRecords(id);
   const eb = ex.custom ? 'Mon exercice · ' + GRP[exGroup(ex)].n : ex.lib ? 'Bibliothèque · ' + GRP[exGroup(ex)].n : s.name;
-  let h = shHead('Exercice') + '<div class="sh-body" style="' + cs(s) + '">';
+  let h = shHead('Exercice', null, '<button class="ib" data-act="exInfo" data-id="' + id + '" aria-label="Fiche de l’exercice">' + ic('info') + '</button>') + '<div class="sh-body" style="' + cs(s) + '">';
   h += '<div style="padding:4px 20px 14px"><div class="tiny" style="font-weight:700;color:var(--c);letter-spacing:.05em;text-transform:uppercase">' + eb + '</div><div style="font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.1;margin-top:4px">' + esc(ex.n) + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><span class="chip c">' + esc(ex.eq) + '</span><span class="chip c">' + schemeX(ex) + '</span>' + (ex.unit ? '<span class="chip">' + ex.unit + '</span>' : '') + '</div>' +
-    (ex.note ? '<div class="xnote" style="margin-top:12px">' + ic('info') + '<span>' + esc(ex.note) + '</span></div>' : '') + (ex.vid ? '<a class="vlink" style="margin-top:12px" href="' + ex.vid + '" target="_blank" rel="noopener">' + ic('video') + 'Démo du coach' + (ex.vidNote ? ' · ' + ex.vidNote : '') + '</a>' : '') + '</div>';
+    (ex.note ? '<div class="xnote" style="margin-top:12px">' + ic('info') + '<span>' + esc(ex.note) + '</span></div>' : '') + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="vlink" style="margin:0" data-act="exInfo" data-id="' + id + '">' + ic('book') + 'Fiche complète</button>' + (ex.vid ? '<a class="vlink" style="margin:0" href="' + ex.vid + '" target="_blank" rel="noopener">' + ic('video') + 'Démo du coach' + (ex.vidNote ? ' · ' + ex.vidNote : '') + '</a>' : '') + '</div></div>';
   if (!H.length) return h + emptyState('chart', 'Pas encore de données', 'Ta progression sur cet exercice apparaîtra après ta première séance.', '') + exActions(ex) + '</div>';
   const weighted = H.some(x => x.best.w > 0);
   const vals = H.map(x => weighted ? Math.round(x.best.e1 * 10) / 10 : x.maxR);
@@ -3100,8 +3153,9 @@ function settingsHTML() {
   h += '<div class="lhd">Profil</div><div class="list">' + fieldRow('Prénom', 'text', 'profile.name', P.name, 'Facultatif') + fieldRow('Taille', 'num', 'profile.height', P.height, 'cm') + fieldRow('Date de naissance', 'date', 'profile.birth', P.birth) + fieldRow('Poids de départ', 'num', 'profile.startWeight', P.startWeight, 'kg') + fieldRow('Poids visé', 'num', 'profile.goal', P.goal, 'kg') + '</div>' + seg('sex', [['m', 'Homme'], ['f', 'Femme']], P.sex === 'f' ? 'f' : 'm') + '<div class="foot" style="margin-top:-4px">Âge et sexe servent à calculer ta dépense d’énergie et ta zone cardio.</div>';
   h += '<div class="lhd">Programme</div><div class="list">' + fieldRow('Début', 'date', 'profile.startDate', P.startDate) + fieldRow('Durée', 'num', 'profile.weeks', P.weeks, 'sem.') + '</div>';
   const PLM = T.mode === 'planning';
-  h += '<div class="lhd">Planning</div>' + seg('mode', [['planning', 'Mon cycle 4/2'], ['fixed', 'Jours du coach'], ['rotation', 'Rotation']], T.mode) + '<div class="foot" style="margin-top:-4px">' + (PLM ? 'Tes séances suivent ton cycle 4/2 : autour de tes horaires de service, avec un jour de repos par bloc de travail.' : T.mode === 'fixed' ? 'Dim jambes · Lun pec · Mar dos · Mer cardio · Jeu épaules · Ven cardio · Sam repos.' : 'La séance suivante vient quand tu as terminé la précédente : pratique si tes horaires de travail changent.') + '</div>';
+  h += '<div class="lhd">Planning</div>' + seg('mode', [['planning', 'Mon cycle 4/2'], ['fixed', 'Jours du coach'], ['rotation', 'Rotation']], T.mode) + '<div class="foot" style="margin-top:-4px">' + (PLM ? 'Tes séances suivent ton cycle 4/2 : autour de tes horaires de service, avec un jour de repos par bloc de travail.' : T.mode === 'fixed' ? 'Chaque jour de la semaine a sa séance : ' + schedSummary() + '.' : 'La séance suivante vient quand tu as terminé la précédente : pratique si tes horaires de travail changent.') + '</div>';
   if (PLM) h += plSettingsHTML();
+  else h += '<div class="list ic">' + (T.mode === 'fixed' ? row('cal', '#0A84FF', 'Mes jours d’entraînement', schedEdited() ? 'Personnalisés' : 'Ceux du coach · touche pour les changer', 'schedOpen') : '') + row('swap', '#5E5CE6', 'Mes 2 prochaines semaines', 'Changer le jour d’une séance', 'weekPlan') + '</div>';
   h += '<div class="lhd">' + (PLM ? 'Les jours OFF, je m’entraîne plutôt le' : 'Je m’entraîne plutôt le') + '</div>' + seg('train', [['matin', 'Matin'], ['aprem', 'Après-midi'], ['soir', 'Soir']], T.trainTime) + '<div class="list">' + fieldRow(PLM ? 'Coucher habituel' : 'Heure du coucher', 'time', 'settings.bedtime', T.bedtime) + '</div><div class="foot">' + (PLM ? 'Tes repas suivent les consignes du coach selon l’heure de ta séance et de ton service. Avant un service tôt, ton coucher avance pour garder 7 h de sommeil ; après un service tard, le dîner se prend en rentrant.' : 'Ton planning de repas suit les consignes du coach selon l’heure de ta séance, et le dîner se cale 1 h 30 à 2 h avant de dormir.') + '</div>';
   h += '<div class="lhd">Séance</div><div class="list">' + swRow('Repos automatique', 'restAuto', 'Lance le chrono à chaque série validée') + swRow('Sons', 'sound') + swRow('Vibrations', 'haptics') + swRow('Garder l’écran allumé', 'keepAwake') + '</div>';
   h += '<div class="lhd">Voix du coach</div><div class="list">' + swRow('Voix du coach', 'voice', 'Repos, séries, minuteurs, même écran verrouillé') +
@@ -3163,8 +3217,10 @@ function makeICS() {
   const f = (k, t) => k.replace(/-/g, '') + 'T' + t.replace(':', '') + '00';
   const ev = [];
   if (T.mode === 'fixed') {
-    ev.push({ id: 'muscu', s: 'My Coach · Musculation', d0: nextDayIn([0, 1, 2, 4]), r: 'FREQ=WEEKLY;BYDAY=SU,MO,TU,TH', t: T.remindTrain, dur: 'PT1H15M', a: '-PT15M', desc: 'Échauffement, paliers, puis tes séries. Ouvre My Coach.' });
-    ev.push({ id: 'cardio', s: 'My Coach · Cardio', d0: nextDayIn([3, 5]), r: 'FREQ=WEEKLY;BYDAY=WE,FR', t: T.remindTrain, dur: 'PT50M', a: '-PT15M', desc: 'Cardio sans impact : zone 2 et gainage, ou fractionné et mobilité.' });
+    const A = schedArr(), BD = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+    const mu = [0, 1, 2, 3, 4, 5, 6].filter(d => SESS[A[d]].kind === 'muscu'), ca = [0, 1, 2, 3, 4, 5, 6].filter(d => SESS[A[d]].kind === 'cardio');
+    if (mu.length) ev.push({ id: 'muscu', s: 'My Coach · Musculation', d0: nextDayIn(mu), r: 'FREQ=WEEKLY;BYDAY=' + mu.map(d => BD[d]).join(','), t: T.remindTrain, dur: 'PT1H15M', a: '-PT15M', desc: 'Échauffement, paliers, puis tes séries. Ouvre My Coach.' });
+    if (ca.length) ev.push({ id: 'cardio', s: 'My Coach · Cardio', d0: nextDayIn(ca), r: 'FREQ=WEEKLY;BYDAY=' + ca.map(d => BD[d]).join(','), t: T.remindTrain, dur: 'PT50M', a: '-PT15M', desc: 'Cardio sans impact : zone 2 et gainage, ou fractionné et mobilité.' });
   } else if (T.mode === 'planning') plIcsEvents().forEach(e => ev.push(e));
   else ev.push({ id: 'seance', s: 'My Coach · Séance du jour', d0: dkey(), r: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SU', t: T.remindTrain, dur: 'PT1H', a: '-PT15M', desc: 'Ta prochaine séance t’attend dans My Coach.' });
   ev.push({ id: 'pesee', s: 'My Coach · Pesée', d0: dkey(), r: 'FREQ=DAILY', t: T.remindWeigh, dur: 'PT5M', a: 'PT0S', desc: 'À jeun, après être passé aux toilettes.' });
@@ -3283,16 +3339,15 @@ function dayHTML(k) {
     '<div class="rl"><div class="k">Séance</div><div class="v" style="color:#FF375F;font-size:20px">' + Math.round(R[0] * 100) + '<small> %</small></div></div><div class="rl"><div class="k">Protéines</div><div class="v" style="color:#30D158;font-size:20px">' + num(e.p, 0) + '<small> G</small></div></div><div class="rl"><div class="k">Habitudes</div><div class="v" style="color:#0A84FF;font-size:20px">' + Math.round(R[2] * 100) + '<small> %</small></div></div></div></div>';
   h += '<div class="list ic">';
   if (done.length) done.forEach(x => { const s = SESS[x.tpl] || SESS.repos; h += row(s.kind === 'cardio' ? 'heart' : 'dumbbell', s.color, s.name, dur(x.dur || 0) + (x.vol ? ' · ' + num(x.vol) + NB + 'kg' : ''), 'sessionView', ' data-id="' + x.id + '"'); });
-  else h += row(p.kind === 'rest' ? 'moon' : (p.kind === 'cardio' ? 'heart' : 'dumbbell'), p.color, p.kind === 'rest' ? 'Repos' : p.name, k > t ? 'Prévue' : (p.kind === 'rest' ? 'Récupération' : (k === t ? 'À faire aujourd’hui' : 'Non faite')), isTrain(p) && k >= t ? 'sessionDetail' : '', isTrain(p) ? ' data-id="' + p.id + '"' : '');
+  else h += row(p.kind === 'rest' ? 'moon' : (p.kind === 'cardio' ? 'heart' : 'dumbbell'), p.color, p.kind === 'rest' ? 'Repos' : p.name, k > t ? 'Prévue' : (p.kind === 'rest' ? 'Récupération' : (k === t ? 'À faire aujourd’hui' : 'Non faite')), isTrain(p) && k >= t ? 'sessionDetail' : '', isTrain(p) ? ' data-id="' + p.id + '" data-k="' + k + '"' : '');
+  if (!done.length && canMove(k)) h += row('swap', '#5E5CE6', isTrain(p) ? 'Changer de jour' : 'Faire une séance ce jour-là', isTrain(p) ? 'Échange avec un autre jour' : 'Fais venir une séance prévue un autre jour', 'moveDay', ' data-k="' + k + '"');
   h += row('fork', '#FF9F0A', 'Nutrition', num(e.kcal, 0) + ' / ' + num(DIET.kcal) + NB + 'kcal');
   h += row('drop', '#64D2FF', 'Eau', num(r.w * S.settings.glass / 1000, 1) + NB + 'L');
   h += row('pill', '#BF5AF2', 'Compléments', suppsCore(k) + ' / ' + CORE_SUPPS.length + ' essentiels');
   h += row('scale', '#0A84FF', 'Poids', wt ? kg(wt.kg) + NB + 'kg' : 'Pas de pesée');
   return h + '</div></div>';
 }
-function daySheetRest() {
-  openSheet({ id: 'restinfo', cls: 'float', html: shHead('Repos') + '<div class="sh-body" style="padding:0 20px 24px"><div style="display:flex;justify-content:center;margin:6px 0 16px"><span class="tile lg" style="--c:#5E5CE6;width:64px;height:64px;border-radius:20px;font-size:32px">' + ic('moon') + '</span></div><p class="muted" style="font-size:16px;line-height:1.5;text-align:center">' + (S.settings.mode === 'fixed' ? 'Le samedi, on récupère' : 'Jour de récupération') + ' : marche légère, étirements doux, sommeil. C’est pendant le repos que le muscle se reconstruit. Garde ta diète et tes habitudes.</p></div>' });
-}
+function daySheetRest(k) { restDaySheet(k); }
 function ringsInfo() {
   openSheet({ id: 'rinfo', cls: 'float', html: shHead('Tes trois anneaux') + '<div class="sh-body"><div class="list ic">' +
     row('dumbbell', '#FF375F', 'Séance', 'Séries validées de la séance du jour. Les jours de repos, l’anneau est bouclé.') +
@@ -3422,11 +3477,11 @@ function pkRow(e, taken) {
   const on = taken.indexOf(e.id) >= 0, s = SESS[e.tpl] || SESS.repos;
   const tag = e.custom ? 'perso' : e.coach ? 'coach' : '';
   const sub = on ? (PK.mode === 'prog' ? 'Déjà dans ta séance' : 'Déjà dans la séance') : esc(e.eq) + ' · ' + schemeX(e) + (tag ? ' · ' + tag : '');
-  return '<div class="row' + (on ? ' dis' : ' tap') + '"' + (on ? '' : ' data-act="pkPick" data-id="' + e.id + '"') + '><span class="tile" style="--c:' + s.color + '">' + ic(e.mode === 'min' ? 'heart' : e.mode === 'sec' ? 'timer' : 'dumbbell') + '</span><div class="rt"><div class="t1" style="font-size:16px">' + esc(e.n) + '</div><div class="t2">' + sub + '</div></div>' + (on ? '<span class="pkc">' + ic('check') + '</span>' : (PK.mode === 'browse' ? ic('chev', 'chev') : '<span class="pkp">' + ic('plus') + '</span>')) + '</div>';
+  return '<div class="row' + (on ? ' dis' : ' tap') + '"' + (on ? '' : ' data-act="pkPick" data-id="' + e.id + '"') + '><span class="tile" style="--c:' + s.color + '">' + ic(e.mode === 'min' ? 'heart' : e.mode === 'sec' ? 'timer' : 'dumbbell') + '</span><div class="rt"><div class="t1" style="font-size:16px">' + esc(e.n) + '</div><div class="t2">' + sub + '</div></div>' + (PK.mode !== 'browse' ? '<button class="ib pki" data-act="exInfo" data-id="' + e.id + '" aria-label="Fiche : ' + esc(e.n) + '">' + ic('info') + '</button>' : '') + (on ? '<span class="pkc">' + ic('check') + '</span>' : (PK.mode === 'browse' ? ic('chev', 'chev') : '<span class="pkp">' + ic('plus') + '</span>')) + '</div>';
 }
 function pkPick(id) {
   const e = EXI[id]; if (!e) return;
-  if (PK.mode === 'browse') { exDetail(id); return; }
+  if (PK.mode === 'browse') { exInfo(id); return; }
   if (PK.mode === 'prog') {
     const ids = progIds(PK.tpl); if (ids.indexOf(id) < 0) ids.push(id);
     setProg(PK.tpl, ids); closeSheet('picker'); rerenderSheet('detail'); refresh(); haptic('success');
@@ -4231,13 +4286,25 @@ function natReminders() {
   if (T.notifs !== false && T.mode === 'planning') plReminders().forEach(r => R.push(r)); // voir MON PLANNING
   else if (T.notifs !== false) {
     const tp = String(T.remindTrain || '18:00').split(':'), wp = String(T.remindWeigh || '07:30').split(':');
-    if (T.mode === 'fixed') {
-      for (let d = 0; d < 7; d++) { const s = SESS[SCHED[d]]; if (isTrain(s)) R.push({ id: d, h: +tp[0], m: +tp[1], days: [d], t: 'Séance du jour : ' + s.name, b: plural(s.ex.length, 'exercice') + ' · environ ' + s.est + ' min. L’échauffement d’abord !' }); }
+    if (T.mode === 'fixed' && NAT_PL) {
+      // rappels datés sur 14 jours : tes changements de jour sont pris en compte
+      const t = dkey(), now = Date.now(), at = (k, h, m) => { const d = parseD(k); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime(); };
+      let id = 0;
+      for (let i = 0; i < 14; i++) {
+        const k = addDays(t, i), s = planFor(k), a = at(k, +tp[0], +tp[1]), aw = at(k, +wp[0], +wp[1]);
+        if (isTrain(s) && !trainedOn(k) && a > now + 60000) R.push({ id: id++, at: a, t: 'Séance du jour : ' + s.name, b: plural(s.ex.length, 'exercice') + ' · environ ' + s.est + ' min. L’échauffement d’abord !' });
+        if (aw > now + 60000) R.push({ id: id++, at: aw, t: 'Pesée du matin', b: 'À jeun, après être passé aux toilettes. Note-la dans My Coach.' });
+      }
     } else {
-      const s = SESS[ROT[S.rot % ROT.length]];
-      R.push({ id: 0, h: +tp[0], m: +tp[1], days: [0, 1, 2, 3, 4, 5, 6], t: 'Ta séance t’attend', b: 'Prochaine séance : ' + s.name + '.' });
+      if (T.mode === 'fixed') {
+        const A = schedArr();
+        for (let d = 0; d < 7; d++) { const s = SESS[A[d]]; if (isTrain(s)) R.push({ id: d, h: +tp[0], m: +tp[1], days: [d], t: 'Séance du jour : ' + s.name, b: plural(s.ex.length, 'exercice') + ' · environ ' + s.est + ' min. L’échauffement d’abord !' }); }
+      } else {
+        const t = dkey(), s = planFor(trainedOn(t) ? addDays(t, 1) : t);
+        R.push({ id: 0, h: +tp[0], m: +tp[1], days: [0, 1, 2, 3, 4, 5, 6], t: 'Ta séance t’attend', b: isTrain(s) ? 'Prochaine séance : ' + s.name + '.' : 'Ouvre My Coach pour ta prochaine séance.' });
+      }
+      R.push({ id: 9, h: +wp[0], m: +wp[1], days: [0, 1, 2, 3, 4, 5, 6], t: 'Pesée du matin', b: 'À jeun, après être passé aux toilettes. Note-la dans My Coach.' });
     }
-    R.push({ id: 9, h: +wp[0], m: +wp[1], days: [0, 1, 2, 3, 4, 5, 6], t: 'Pesée du matin', b: 'À jeun, après être passé aux toilettes. Note-la dans My Coach.' });
   }
   try { MCNative.reminders(JSON.stringify(R)); } catch (e) { /* ignore */ }
 }
@@ -4638,7 +4705,7 @@ function plWin() {
 function plKey() {
   const T = S.settings, W = plWin();
   let ov = '';
-  for (let i = 11; i < W.length; i++) { const r = S.days[W[i]]; if (r && r.tt) ov += i + r.tt; }
+  for (let i = 11; i < W.length; i++) { const r = S.days[W[i]], mv = moveOf(W[i]); if (r && r.tt) ov += i + r.tt; if (mv) ov += i + '>' + mv; }
   return W[12] + '|' + PL.sig + '|' + T.trainTime + '|' + T.bedtime + '|' + ov;
 }
 /*
@@ -4715,6 +4782,19 @@ function wkPlan() {
   // jamais plus de 6 jours d'entraînement d'affilée
   let run = 0;
   W.forEach(k => { const p = P[k]; if (p.rest) { run = 0; return; } if (p.fixed) { run++; return; } if (run >= 6) { p.rest = true; p.why = '6 jours d’entraînement d’affilée : on récupère'; run = 0; return; } run++; });
+  // tes déplacements de séance (Changer de jour) passent après les règles automatiques, sans les relancer
+  W.forEach((k, i) => {
+    const mv = moveOf(k), p = P[k]; if (!mv || p.fixed) return;
+    if (!isTrain(SESS[mv])) { if (!p.rest) { p.rest = true; p.why = 'Séance déplacée à un autre jour'; } return; }
+    p.mv = 1;
+    if (p.rest) { p.rest = false; p.why = ''; }
+    if (p.slot != null) return;
+    const d = days[i];
+    if (!d.work) { p.slot = defTT; p.when = 'off'; return; }
+    const s = plMin(d.s); let e = plMin(d.e); if (e <= s) e += 1440;
+    const a = plQ(e + 120, true), bb = plQ(s - 300, false);
+    if (a <= 22 * 60) { p.slot = a; p.when = 'after'; } else if (bb >= 7 * 60) { p.slot = bb; p.when = 'before'; } else { p.slot = Math.min(a, 23 * 60); p.when = 'after'; }
+  });
   W.forEach(k => { const p = P[k]; if (p.rest) p.slot = null; p.tt = p.slot == null ? 'off' : p.slot < 720 ? 'matin' : p.slot < 1020 ? 'aprem' : 'soir'; });
   PL.wk = P; PL.wkKey = key;
   return P;
@@ -4726,18 +4806,8 @@ function wkFor(k) {
   return { k: k, d: d, bed: 1410, bedWhy: '', bedNext: '', wake: null, slot: plMin(PL_TT[T.trainTime] || '18:30'), when: 'off', rest: false, why: '', tt: T.trainTime, din: 1305 };
 }
 function wkRest(k) { return wkFor(k).rest; }
-/* la séance du jour k (aujourd'hui ou plus tard) : rotation du coach, sautée les jours de repos */
-function plSession(k) {
-  const t = dkey();
-  if (k === t && S.active) return SESS[S.active.tpl] || SESS.repos;
-  if (wkRest(k)) return SESS.repos;
-  let n = 0;
-  for (let d = t; d < k; d = addDays(d, 1)) {
-    if (d === t) { if (!sessionsOn(t).some(x => isTrain(SESS[x.tpl])) && !wkRest(t)) n++; }
-    else if (!wkRest(d)) n++;
-  }
-  return SESS[ROT[(S.rot + n) % ROT.length]];
-}
+/* la séance du jour k (aujourd'hui ou plus tard) : rotation du coach, sautée les jours de repos (voir seqSession) */
+function plSession(k) { return seqSession(k); }
 function plWhenTxt(p) { return p.when === 'after' ? 'après ton service' : p.when === 'before' ? 'avant ton service' : p.when === 'choice' ? 'heure choisie' : ''; }
 /* ligne d'infos sous la séance du jour */
 function plHeroLine(k) {
@@ -4823,28 +4893,39 @@ function planHelp() {
     '<div class="foot">Ensuite, ouvre ton planning avec l’icône Planning installée avec My Coach (ou depuis Réglages). Ne modifie plus la version de Firefox : My Coach ne la voit pas.</div></div>' });
 }
 function weekPlanHTML() {
-  const t = dkey();
-  let h = shHead('Mes 2 semaines') + '<div class="sh-body"><div class="list ic">';
+  const t = dkey(), PLM = S.settings.mode === 'planning', nat = planNatural(t, 14);
+  let h = shHead('Mes 2 semaines') + '<div class="sh-body"><div class="muted" style="font-size:15px;padding:2px 20px 14px;line-height:1.4">Touche ' + ic('swap', 'inl') + ' pour faire une séance un autre jour.</div><div class="list ic wkp">';
   for (let i = 0; i < 14; i++) {
-    const k = addDays(t, i), p = wkFor(k), d = p.d, done = sessionsOn(k).filter(x => isTrain(SESS[x.tpl])).pop();
+    const k = addDays(t, i), done = sessionsOn(k).filter(x => isTrain(SESS[x.tpl])).pop();
     const s = done ? SESS[done.tpl] : planFor(k), dn = (i === 0 ? 'Aujourd’hui' : i === 1 ? 'Demain' : cap(JOURS[parseD(k).getDay()]) + ' ' + parseD(k).getDate());
-    let t2 = plShiftTxt(d);
-    if (done) t2 += ' · faite ✓';
-    else if (isTrain(s)) t2 += ' · vers ' + plHM(p.slot != null ? p.slot : plMin(PL_TT[S.settings.trainTime] || '18:30'));
-    else t2 += ' · ' + p.why.replace(/ : on récupère$/, '').toLowerCase();
-    if (p.bedWhy === 'early') t2 += ' · coucher ' + plHM(p.bed);
-    const icn = isTrain(s) ? (s.kind === 'cardio' ? 'heart' : 'dumbbell') : 'moon';
-    h += row(icn, isTrain(s) ? s.color : '#8E8E93', dn + ' · ' + (isTrain(s) ? s.name : 'Repos'), t2, isTrain(s) ? 'sessionDetail' : 'planDay', isTrain(s) ? ' data-id="' + s.id + '"' : ' data-k="' + k + '"');
+    let t2;
+    if (PLM) {
+      const p = wkFor(k), d = p.d;
+      t2 = plShiftTxt(d);
+      if (done) t2 += ' · faite ✓';
+      else if (isTrain(s)) t2 += ' · vers ' + plHM(p.slot != null ? p.slot : plMin(PL_TT[S.settings.trainTime] || '18:30'));
+      else if (p.why) t2 += ' · ' + p.why.replace(/ : on récupère$/, '').toLowerCase();
+      if (p.bedWhy === 'early') t2 += ' · coucher ' + plHM(p.bed);
+    } else t2 = done ? 'Faite ✓' : isTrain(s) ? plural(s.ex.length, 'exercice') + ' · ≈ ' + s.est + NB + 'min' : 'Récupération';
+    if (!done && nat[k] && nat[k] !== s.id) t2 = '<span style="color:var(--blue);font-weight:600">Changé</span> · ' + t2;
+    const act = done ? 'sessionView' : isTrain(s) ? 'sessionDetail' : (PLM ? 'planDay' : 'restDay');
+    const ex = done ? ' data-id="' + done.id + '"' : (isTrain(s) ? ' data-id="' + s.id + '"' : '') + ' data-k="' + k + '"';
+    h += '<div class="row tap" data-act="' + act + '"' + ex + '><span class="tile" style="--c:' + (isTrain(s) ? s.color : '#8E8E93') + '">' + ic(sessIcon(s)) + '</span><div class="rt"><div class="t1">' + dn + ' · ' + sessLabel(s) + '</div><div class="t2">' + t2 + '</div></div>' +
+      (canMove(k) ? '<button class="ib mvb" data-act="moveDay" data-k="' + k + '" aria-label="' + (isTrain(s) ? 'Changer le jour de ' + esc(s.name) : 'Faire une séance ' + plDayName(k)) + '">' + ic('swap') + '</button>' : '') + '</div>';
   }
-  h += '</div><div class="foot">Calculé depuis ' + (PL.data ? 'ton appli Planning' : 'ton cycle 4/2') + ', mis à jour à chaque changement. Après un service qui finit tôt : séance 2 h après. Avant un service qui commence tard : séance le matin. Un jour de repos par bloc de service. Pour changer un jour, choisis ton moment dans Nutrition → Repas du jour.</div></div>';
-  return h;
+  h += '</div><div class="foot">' + (PLM ? 'Calculé depuis ton cycle 4/2. Après un service qui finit tôt : séance 2 h après. Avant un service qui commence tard : séance le matin. Un jour de repos par bloc de service.'
+    : S.settings.mode === 'fixed' ? 'Tes jours habituels viennent de « Mes jours d’entraînement ». Un échange ici ne vaut que pour cette fois.'
+    : 'Rotation : la séance suivante vient quand tu as terminé la précédente.') + ' Quand tu échanges deux jours, le reste de ton programme ne bouge pas.</div>';
+  if (hasFutureMoves()) h += '<div style="padding:0 16px"><button class="btn btn-f btn-b" data-act="movesReset">' + ic('reset') + 'Revenir au plan prévu</button></div>';
+  return h + '</div>';
 }
 function plDayHTML(k) {
   const p = wkFor(k), d = p.d, s = planFor(k);
   let h = shHead(cap(JOURS[parseD(k).getDay()]) + ' ' + fmtDay(k)) + '<div class="sh-body"><div class="list ic">';
   h += row('cal', '#A0618D', plShiftTxt(d), d.gen ? 'Prévu par ton cycle 4/2' : 'D’après ton planning');
-  if (isTrain(s)) h += row(s.kind === 'cardio' ? 'heart' : 'dumbbell', s.color, s.name, 'Vers ' + plHM(p.slot) + (plWhenTxt(p) ? ' · ' + plWhenTxt(p) : '') + ' · ≈ ' + s.est + NB + 'min', 'sessionDetail', ' data-id="' + s.id + '"');
+  if (isTrain(s)) h += row(s.kind === 'cardio' ? 'heart' : 'dumbbell', s.color, s.name, 'Vers ' + plHM(p.slot) + (plWhenTxt(p) ? ' · ' + plWhenTxt(p) : '') + ' · ≈ ' + s.est + NB + 'min', 'sessionDetail', ' data-id="' + s.id + '" data-k="' + k + '"');
   else h += row('moon', '#8E8E93', 'Repos', p.why || 'Récupération');
+  if (canMove(k)) h += row('swap', '#5E5CE6', isTrain(s) ? 'Changer de jour' : 'Faire une séance ce jour-là', isTrain(s) ? 'Échange avec un autre jour' : 'Fais venir une séance prévue un autre jour', 'moveDay', ' data-k="' + k + '"');
   h += row('fork', '#FF9F0A', 'Dîner', (p.bedWhy === 'late' ? 'Après ton service, vers ' : 'Vers ') + plHM(p.din));
   h += row('bed', '#7D7AFF', 'Coucher', 'Vers ' + plHM(p.bed) + (p.bedWhy === 'early' ? ' · service à ' + p.bedNext + ' le lendemain' : ''));
   return h + '</div></div>';
@@ -4947,6 +5028,767 @@ function rotFromLast() {
 }
 
 /* =========================================================
+   MES JOURS : changer le jour d'une séance
+   - juste cette fois : S.moves[jour] = séance (ou 'repos') ; les deux jours s'échangent
+   - pour de bon, en mode « Jours du coach » : S.settings.sched (séance de chaque jour de la semaine)
+   ========================================================= */
+const SCHED_OPTS = ['jambes', 'pec', 'dos', 'epaules', 'cardio1', 'cardio2', 'repos'];
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]; // lundi → dimanche
+function schedArr() {
+  const a = S.settings.sched;
+  return Array.isArray(a) && a.length === 7 && a.every(x => SESS[x]) ? a : SCHED;
+}
+function schedEdited() { return schedArr().join() !== SCHED.join(); }
+function seqMode() { const m = S.settings.mode; return m === 'planning' || m === 'rotation'; }
+function moveOf(k) { const m = S.moves && S.moves[k]; return m && SESS[m] ? m : null; }
+function sessLabel(s) { return isTrain(s) ? s.name : 'Repos'; }
+function sessIcon(s) { return isTrain(s) ? (s.kind === 'cardio' ? 'heart' : 'dumbbell') : 'moon'; }
+function trainedOn(k) { return sessionsOn(k).some(x => isTrain(SESS[x.tpl])); }
+/* un jour dont la séance peut encore changer : aujourd'hui ou plus tard, rien de fait, pas de séance en cours */
+function canMove(k) { const t = dkey(); return k >= t && !trainedOn(k) && !(k === t && S.active); }
+function hasFutureMoves() { const t = dkey(); return Object.keys(S.moves || {}).some(k => k >= t); }
+/* le plan sans tes déplacements (pour repérer les jours changés) */
+function planNatural(t, n) {
+  const M = S.moves, o = {};
+  if (!M || !Object.keys(M).length) return o;
+  S.moves = {};
+  try { for (let i = 0; i < n; i++) { const k = addDays(t, i); o[k] = planFor(k).id; } } finally { S.moves = M; }
+  return o;
+}
+/* jours où l'on peut emmener la séance du jour k */
+function moveCands(k) {
+  const t = dkey(), end = [addDays(t, 13), addDays(k, 7)].sort()[1], src = planFor(k), out = [];
+  for (let j = t; j <= end; j = addDays(j, 1)) {
+    if (j === k || !canMove(j)) continue;
+    const sj = planFor(j);
+    if (sj.id === src.id) continue; // même séance : rien à échanger
+    if (!isTrain(src) && !isTrain(sj)) continue; // jour de repos : on y fait venir une séance
+    out.push(j);
+  }
+  return out;
+}
+/* échange les séances prévues des jours a et b */
+function moveSession(a, b) {
+  const M = S.moves || (S.moves = {}), t = dkey(), seq = seqMode();
+  const sa = planFor(a), sb = planFor(b);
+  if (seq) {
+    Object.keys(M).forEach(d => { if (d < t) delete M[d]; });
+    // les jours entre les deux gardent leur séance : on les fige avant l'échange
+    const lo = a < b ? a : b, hi = a < b ? b : a;
+    for (let d = lo; d <= hi; d = addDays(d, 1)) if (!M[d]) { const s = planFor(d); if (isTrain(s)) M[d] = s.id; }
+  }
+  M[a] = isTrain(sb) ? sb.id : 'repos';
+  M[b] = isTrain(sa) ? sa.id : 'repos';
+  if (!seq) [a, b].forEach(d => { if (M[d] === schedArr()[parseD(d).getDay()]) delete M[d]; });
+  save(); refresh();
+  ['weekplan', 'plday', 'day', 'settings'].forEach(id => rerenderSheet(id));
+  natReminders();
+  haptic('success');
+  const da = plDayName(a), db = plDayName(b);
+  let m;
+  if (isTrain(sa) && isTrain(sb)) m = sa.name + ' passe à ' + db + ', ' + sb.name + ' à ' + da;
+  else if (isTrain(sa)) m = sa.name + ' passe à ' + db + ' · ' + da + ' : repos';
+  else m = sb.name + ' passe à ' + da + ' · ' + db + ' : repos';
+  toast(m, 'swap', 'var(--blue)', 4500);
+  return [sa, sb];
+}
+function movesReset() {
+  const t = dkey(), M = S.moves || {};
+  Object.keys(M).forEach(k => { if (k >= t) delete M[k]; });
+  save(); refresh();
+  ['weekplan', 'plday', 'day', 'detail', 'settings'].forEach(id => rerenderSheet(id));
+  natReminders();
+  toast('Plan prévu rétabli', 'reset', 'var(--blue)');
+}
+/* changement de mode ou de jours fixes : les déplacements à venir ne veulent plus rien dire */
+function movesClear(wasSeq) {
+  const t = dkey(), M = S.moves || {};
+  Object.keys(M).forEach(k => { if (k >= t || wasSeq) delete M[k]; });
+}
+
+/* ---------- écran « Changer de jour » ---------- */
+function moveSheet(k) {
+  if (!canMove(k)) { toast(trainedOn(k) ? 'Séance déjà faite ce jour-là' : 'Séance en cours', 'info', 'var(--orange)'); return; }
+  if (sheetOpen('move')) closeSheet('move');
+  openSheet({ id: 'move', cls: 'full', render: () => moveHTML(k) });
+}
+function moveHTML(k) {
+  const s = planFor(k), tr = isTrain(s), C = moveCands(k), PLM = S.settings.mode === 'planning';
+  let h = shHead(tr ? 'Changer de jour' : 'Faire une séance') + '<div class="sh-body"' + (tr ? ' style="' + cs(s) + '"' : '') + '>';
+  h += '<div style="padding:2px 20px 14px"><div class="tiny" style="font-weight:700;color:' + (tr ? 'var(--c)' : 'var(--t2)') + ';letter-spacing:.05em;text-transform:uppercase">' + cap(plDayName(k)) + '</div>' +
+    '<div style="font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin-top:4px">' + (tr ? s.name : 'Jour de repos') + '</div>' +
+    '<div class="muted" style="font-size:15px;margin-top:6px;line-height:1.4">' + (tr ? 'Choisis le jour où tu veux la faire. Les deux jours s’échangent : ce qui était prévu ce jour-là passe ' + plDayName(k) + '.' : 'Choisis la séance à faire ' + plDayName(k) + ' : son jour devient un jour de repos.') + '</div></div>';
+  if (!C.length) h += emptyState('cal', 'Aucun jour possible', tr ? 'Pas d’autre jour libre dans les 2 prochaines semaines.' : 'Aucune séance prévue dans les 2 prochaines semaines.', '');
+  else {
+    h += '<div class="list ic">';
+    C.forEach(j => {
+      const sj = planFor(j);
+      let t2 = sessLabel(sj);
+      if (PLM) { const d = wkFor(j).d; t2 += ' · ' + (d.work ? 'service ' + d.s + ' → ' + d.e : (d.lab === 'OFF' ? 'jour OFF' : d.lab.toLowerCase())); }
+      h += row(sessIcon(sj), isTrain(sj) ? sj.color : '#8E8E93', cap(plDayName(j)), t2, 'moveTo', ' data-k="' + k + '" data-j="' + j + '"');
+    });
+    h += '</div>';
+  }
+  h += '<div class="foot">' + (S.settings.mode === 'fixed' ? 'Juste pour cette fois : tes jours habituels ne changent pas' + (schedEdited() ? '' : ' (pour les changer : Réglages → Mes jours d’entraînement)') + '.' : 'La suite de tes séances continue normalement après.') + '</div>';
+  if (hasFutureMoves()) h += '<div style="padding:0 16px"><button class="btn btn-f btn-b" data-act="movesReset">' + ic('reset') + 'Revenir au plan prévu</button></div>';
+  return h + '</div>';
+}
+function moveTo(k, j) {
+  closeSheet('move');
+  moveSession(k, j);
+  if (sheetOpen('detail')) closeSheet('detail');
+}
+
+/* ---------- jour de repos ---------- */
+function restDaySheet(k) {
+  const t = dkey(), ok = k && canMove(k);
+  openSheet({ id: 'restinfo', cls: 'float', html: shHead(k ? cap(JOURS[parseD(k).getDay()]) + ' ' + fmtDay(k) : 'Repos') + '<div class="sh-body" style="padding:0 0 18px"><div style="display:flex;justify-content:center;margin:6px 0 16px"><span class="tile lg" style="--c:#5E5CE6;width:64px;height:64px;border-radius:20px;font-size:32px">' + ic('moon') + '</span></div><p class="muted" style="font-size:16px;line-height:1.5;text-align:center;padding:0 20px">' + (k && k > t ? 'Jour de repos prévu' : 'Jour de récupération') + ' : marche légère, étirements doux, sommeil. C’est pendant le repos que le muscle se reconstruit. Garde ta diète et tes habitudes.</p>' +
+    (ok ? '<div class="list ic" style="margin-top:14px">' + row('swap', '#5E5CE6', 'Faire une séance ce jour-là', 'Fais venir une séance prévue un autre jour', 'moveDay', ' data-k="' + k + '"') + '</div>' : '') + '</div>' });
+}
+
+/* ---------- mes jours d'entraînement (mode « Jours du coach ») ---------- */
+function schedSummary() { const A = schedArr(); return WEEK_ORDER.map(d => JOURS_C[d] + ' ' + (A[d] === 'repos' ? 'repos' : SESS[A[d]].name.split(' · ')[0].toLowerCase())).join(' · '); }
+function schedSheet() { openSheet({ id: 'sched', cls: 'full', render: schedHTML }); }
+function schedHTML() {
+  const A = schedArr();
+  let h = shHead('Mes jours') + '<div class="sh-body">';
+  h += '<div class="muted" style="font-size:15px;padding:2px 20px 14px;line-height:1.4">Choisis la séance de chaque jour de la semaine. Ton programme suivra ces jours chaque semaine.</div><div class="list ic">';
+  WEEK_ORDER.forEach(d => { const s = SESS[A[d]]; h += row(sessIcon(s), isTrain(s) ? s.color : '#8E8E93', cap(JOURS[d]), sessLabel(s) + (A[d] !== SCHED[d] ? ' · <span style="color:var(--blue);font-weight:600">changé</span>' : ''), 'schedDay', ' data-d="' + d + '"'); });
+  h += '</div>';
+  const W = [], miss = TRAIN_ORDER.filter(id => A.indexOf(id) < 0).map(id => SESS[id].name), twice = TRAIN_ORDER.filter(id => A.filter(x => x === id).length > 1).map(id => SESS[id].name);
+  if (A.indexOf('repos') < 0) W.push('Garde au moins un jour de repos : c’est là que le muscle se reconstruit.');
+  if (miss.length) W.push('Absent de ta semaine : ' + miss.join(', ') + '.');
+  if (twice.length) W.push('Deux fois dans ta semaine : ' + twice.join(', ') + '.');
+  h += '<div class="foot">' + (W.length ? W.join(' ') : 'Les 4 séances de muscu, les 2 de cardio et un jour de repos : ta semaine est complète.') + ' Pour un changement juste une fois, touche le jour dans « Mes 2 semaines ».</div>';
+  if (schedEdited()) h += '<div style="padding:0 16px"><button class="btn btn-f btn-b" data-act="schedReset">' + ic('reset') + 'Revenir aux jours du coach</button></div>';
+  return h + '</div>';
+}
+function schedPick(d) {
+  const A = schedArr();
+  actionSheet(cap(JOURS[d]), SCHED_OPTS.map(id => ({ t: sessLabel(SESS[id]) + (A[d] === id ? '  ✓' : ''), fn: () => setSched(d, id) })));
+}
+function setSched(d, id) {
+  const A = schedArr().slice(); A[d] = id;
+  if (A.join() === SCHED.join()) delete S.settings.sched; else S.settings.sched = A;
+  schedChanged();
+  toast(cap(JOURS[d]) + ' : ' + sessLabel(SESS[id]), 'check');
+}
+function schedReset() {
+  confirmDlg('Revenir aux jours du coach ?', SCHED.map((x, i) => JOURS_C[i] + ' ' + (x === 'repos' ? 'repos' : SESS[x].name.split(' · ')[0].toLowerCase())).join(' · ') + '.', 'Rétablir', false, () => { delete S.settings.sched; schedChanged(); toast('Jours du coach rétablis', 'reset', 'var(--blue)'); });
+}
+function schedChanged() {
+  movesClear(false);
+  save(); refresh();
+  ['sched', 'settings', 'weekplan'].forEach(id => rerenderSheet(id));
+  natReminders();
+  haptic('success');
+}
+
+/* =========================================================
+   FICHES D'EXERCICES : muscles, réglage, mouvement, respiration,
+   erreurs, conseils, et ton programme (séries, repos, charge, progression)
+   m : muscles · set : réglage · go : mouvement · br : respiration
+   err : erreurs · tip : conseils · per : « par côté », « par bras »…
+   ========================================================= */
+const EXINFO = {
+  /* ----- jambes ----- */
+  legcurl: {
+    m: 'Ischio-jambiers (arrière des cuisses)',
+    set: ['Allongé sur le ventre, genoux juste après le bord du banc.', 'Boudin posé sur le bas des mollets, au-dessus des talons.'],
+    go: ['Tiens les poignées, bassin et ventre plaqués sur le banc.', 'Ramène les talons vers les fesses en un mouvement fluide.', 'Serre l’arrière des cuisses 1 s en haut.', 'Redescends en 2 à 3 s jusqu’aux jambes presque tendues.'],
+    err: ['Décoller les hanches ou les fesses du banc.', 'Laisser la charge retomber d’un coup.', 'Cambrer le bas du dos pour finir la rep.'],
+    tip: ['Pointes de pieds tirées vers les tibias : les ischios travaillent plus, les mollets moins.']
+  },
+  legext: {
+    m: 'Quadriceps (avant des cuisses)',
+    set: ['Dossier réglé pour que tes genoux soient en face de l’axe de rotation de la machine.', 'Boudin posé sur le bas des tibias, juste au-dessus des chevilles.'],
+    go: ['Dos collé au dossier, tiens les poignées.', 'Tends les jambes jusqu’à l’extension complète.', 'Serre les cuisses 1 s en haut.', 'Redescends en 2 à 3 s, sans laisser les poids se toucher.'],
+    err: ['Lancer la charge avec de l’élan.', 'Décoller les fesses du siège.', 'Redescendre trop vite.'],
+    tip: ['Genoux sensibles : réduis un peu l’amplitude en bas et garde un tempo lent.']
+  },
+  presse: {
+    m: 'Quadriceps, fessiers, adducteurs ; ischios en soutien',
+    set: ['Dos et fesses bien calés contre le dossier.', 'Pieds à largeur de hanches, au milieu de la plateforme, voire un peu plus bas (consigne du coach), pointes légèrement ouvertes.'],
+    go: ['Pousse pour déverrouiller les sécurités, jambes presque tendues.', 'Descends lentement en pliant les genoux, genoux dans l’axe des pieds.', 'Arrête-toi avant que les fesses ne décollent du siège (environ 90° aux genoux).', 'Pousse avec tout le pied, surtout les talons, sans verrouiller les genoux en haut.'],
+    br: 'Inspire en descendant, souffle en poussant.',
+    err: ['Fesses ou bas du dos qui décollent en bas : descends moins.', 'Genoux qui rentrent vers l’intérieur.', 'Verrouiller les genoux tendus en haut.', 'Pousser sur les pointes de pieds.'],
+    tip: ['Remets les sécurités après la dernière rep, avant de lâcher les poignées.']
+  },
+  hipthrust: {
+    m: 'Fessiers (surtout le grand fessier), ischio-jambiers',
+    set: ['Haut du dos (sous les omoplates) appuyé sur le bord d’un banc.', 'Barre sur le pli des hanches, avec un coussin de protection.', 'Pieds à plat, largeur de hanches : en haut, tibias verticaux.'],
+    go: ['Menton rentré, regard vers l’avant, pas vers le plafond.', 'Pousse dans les talons pour monter les hanches jusqu’à l’alignement épaules-hanches-genoux.', 'Serre fort les fessiers 1 à 2 s en haut, bassin légèrement rentré.', 'Redescends contrôlé, sans poser la barre entre les reps.'],
+    br: 'Inspire en bas, souffle en montant.',
+    err: ['Cambrer le bas du dos en haut au lieu de serrer les fessiers.', 'Pieds mal placés : tu sens surtout l’avant ou l’arrière des cuisses.', 'Monter trop vite, sans pause.'],
+    tip: ['À la machine, même principe : dos calé, poussée dans les talons, pause en haut.']
+  },
+  mollet_assis: {
+    m: 'Mollets, surtout le soléaire (muscle profond du mollet)',
+    set: ['Assis, coussin posé sur le bas des cuisses, juste au-dessus des genoux.', 'Avant des pieds sur la marche, talons dans le vide.'],
+    go: ['Débloque la sécurité.', 'Descends les talons le plus bas possible et garde l’étirement 1 à 2 s.', 'Monte sur la pointe des pieds le plus haut possible.', 'Serre 1 s en haut, puis redescends lentement.'],
+    err: ['Rebondir vite en bas.', 'Faire des demi-mouvements.', 'Rouler les chevilles vers l’extérieur.'],
+    tip: ['Les mollets aiment l’amplitude complète et les pauses : prends ton temps.']
+  },
+  mollet_debout: {
+    m: 'Mollets, surtout les jumeaux (gastrocnémiens)',
+    set: ['Épaules sous les coussins, avant des pieds sur la marche, talons dans le vide.', 'Jambes tendues sans verrouiller les genoux, corps gainé.'],
+    go: ['Descends les talons le plus bas possible (étirement 1 s).', 'Pousse sur l’avant du pied pour monter le plus haut possible.', 'Serre 1 s en haut.', 'Redescends en 2 s.'],
+    err: ['Plier les genoux pour s’aider.', 'Rebondir en bas.', 'Creuser le dos sous la charge.'],
+    tip: ['Pieds parallèles, appui surtout sur le gros orteil et le deuxième orteil.']
+  },
+  /* ----- pectoraux · triceps ----- */
+  incline_db: {
+    m: 'Pectoraux (surtout le haut), avant des épaules, triceps',
+    set: ['Banc incliné à 15° ou 30° : teste les deux et garde celui où tu sens le mieux tes pectoraux.', 'Assieds-toi haltères sur les cuisses, puis allonge-toi en les remontant avec les genoux.', 'Omoplates serrées et basses, pieds bien à plat.'],
+    go: ['Haltères au-dessus de la poitrine, bras presque tendus, paumes vers les pieds.', 'Descends en 2 à 3 s, coudes à environ 45° du buste, jusqu’au niveau de la poitrine.', 'Pousse vers le haut en rapprochant un peu les haltères, sans les cogner.', 'Garde les omoplates serrées toute la série.'],
+    br: 'Inspire en descendant, souffle en poussant.',
+    err: ['Coudes écartés à 90° du buste : les épaules souffrent.', 'Fesses qui décollent du banc.', 'Descendre trop vite et rebondir en bas.'],
+    tip: ['À la fin, ramène les haltères sur les cuisses en te redressant : ne les lâche pas sur les côtés.']
+  },
+  decline_db: {
+    m: 'Pectoraux (surtout le bas), triceps',
+    set: ['Banc à peine décliné (−8°) : la tête un peu plus bas que les hanches.', 'Jambes calées sous les boudins si le banc en a, sinon pieds à plat.', 'Assieds-toi haltères sur les cuisses, allonge-toi en les gardant contre la poitrine.'],
+    go: ['Pousse les haltères au-dessus du bas de la poitrine, paumes vers les pieds.', 'Omoplates serrées, descends en 2 à 3 s jusqu’au niveau du bas des pectoraux.', 'Coudes à environ 45° du buste.', 'Pousse en rapprochant un peu les haltères, sans verrouiller les coudes.'],
+    br: 'Inspire en descendant, souffle en poussant.',
+    err: ['Pente trop forte : −8°, c’est presque à plat.', 'Coudes ouverts à 90°.', 'Te relever d’un coup avec les haltères : pose-les d’abord contre la poitrine.'],
+    tip: ['Pas de banc réglable en déclinaison ? Fais-le à plat : développé couché haltères.']
+  },
+  dips: {
+    m: 'Pectoraux (bas), triceps, avant des épaules',
+    set: ['Mains sur les barres parallèles, bras tendus, épaules basses (loin des oreilles).', 'Jambes pliées et croisées derrière toi.'],
+    go: ['Penche le buste légèrement vers l’avant pour viser les pectoraux.', 'Descends en 2 à 3 s jusqu’à environ 90° aux coudes.', 'Remonte en poussant fort, sans verrouiller les coudes en haut.', 'Épaules basses tout du long.'],
+    br: 'Inspire en descendant, souffle en remontant.',
+    err: ['Descendre trop bas : douleur à l’avant de l’épaule.', 'Hausser les épaules vers les oreilles.', 'Se balancer avec les jambes.'],
+    tip: ['Trop dur ? Machine de dips assistés ou dips sur un banc. Trop facile ? Ajoute un lest.']
+  },
+  ecarte: {
+    m: 'Pectoraux',
+    set: ['Siège réglé pour que les poignées soient à hauteur de poitrine.', 'Dos collé au dossier, omoplates serrées.'],
+    go: ['Bras légèrement fléchis, coudes fixes.', 'Rapproche les mains devant toi en serrant les pectoraux.', 'Garde 1 s mains jointes.', 'Reviens lentement jusqu’à sentir l’étirement des pectoraux, pas plus loin.'],
+    err: ['Plier et tendre les coudes : ça devient un développé.', 'Décoller le dos du dossier.', 'Ouvrir trop loin en arrière.'],
+    tip: ['Imagine que tu enlaces un gros arbre.']
+  },
+  tri_corde: {
+    m: 'Triceps',
+    set: ['Corde accrochée en haut de la poulie.', 'Debout face à la poulie, pieds largeur de hanches, buste un peu penché vers l’avant.'],
+    go: ['Coudes collés au corps, avant-bras à l’horizontale au départ.', 'Pousse la corde vers le bas jusqu’aux bras tendus.', 'En bas, écarte les deux bouts de la corde et serre les triceps 1 s.', 'Remonte lentement, coudes immobiles.'],
+    br: 'Souffle en poussant, inspire en remontant.',
+    err: ['Coudes qui avancent ou s’écartent.', 'Pousser avec les épaules ou le poids du corps.', 'Remonter trop haut : les coudes bougent.'],
+    tip: ['Seuls les avant-bras bougent, comme une charnière au coude.']
+  },
+  tri_haute: {
+    m: 'Triceps (surtout la longue portion, étirée bras au-dessus de la tête)',
+    set: ['Poulie réglée 1 à 2 crans au-dessus des épaules (consigne du coach), corde ou barre.', 'Dos à la poulie, un pied devant l’autre, buste penché vers l’avant, dos droit.', 'Bras au-dessus de la tête, coudes pliés, mains derrière la nuque.'],
+    go: ['Coudes fixes, pointés vers l’avant.', 'Tends les bras vers l’avant et un peu vers le haut.', 'Serre les triceps 1 s bras tendus.', 'Reviens lentement derrière la tête jusqu’à bien sentir l’étirement.'],
+    br: 'Souffle en tendant les bras, inspire en revenant.',
+    err: ['Coudes qui s’écartent ou descendent.', 'Creuser le bas du dos.', 'Charge trop lourde : l’épaule compense.'],
+    tip: ['Regarde la vidéo du coach pour la position exacte.']
+  },
+  /* ----- dos · biceps ----- */
+  lombaires: {
+    m: 'Lombaires (bas du dos) ; fessiers et ischios en soutien',
+    set: ['Banc à lombaires : support sous le haut des cuisses, pieds calés, boudins derrière les chevilles.', 'Bras croisés sur la poitrine (ou un disque contre toi pour te lester).'],
+    go: ['Descends en enroulant le dos vertèbre par vertèbre, menton vers la poitrine.', 'En bas, tu es « en boule » : étirement doux du bas du dos.', 'Remonte en déroulant le dos lentement, du bas vers le haut.', 'En haut, corps aligné avec les jambes : une légère cambrure suffit, sans forcer.'],
+    br: 'Inspire en descendant, souffle en remontant.',
+    err: ['Aller vite ou donner des à-coups.', 'Se cambrer fort en haut.', 'Se lester trop tôt.'],
+    tip: ['Mouvement lent et contrôlé. Douleur dans le dos (pas juste la fatigue musculaire) : arrête et parles-en au coach.']
+  },
+  arr_db: {
+    m: 'Arrière des épaules (deltoïdes postérieurs), haut du dos',
+    set: ['Assis au bout d’un banc, buste penché vers l’avant, poitrine près des cuisses, dos plat.', 'Haltères légers sous les cuisses, paumes face à face.'],
+    go: ['Coudes légèrement fléchis et fixes.', 'Écarte les bras sur les côtés jusqu’à hauteur des épaules.', 'Pense « mains loin » plutôt que « mains en haut ».', 'Redescends lentement en 2 s.'],
+    err: ['Prendre trop lourd et se relever avec le buste.', 'Hausser les épaules.', 'Plier les coudes de plus en plus.'],
+    tip: ['Variante qui ménage encore plus le dos : ventre contre le dossier d’un banc incliné.']
+  },
+  tirage_h_uni: {
+    m: 'Dorsaux, milieu du dos (rhomboïdes, trapèzes), biceps',
+    per: 'par bras',
+    set: ['Siège réglé : poignée à hauteur du bas de la poitrine.', 'Poitrine contre l’appui, pieds bien posés.'],
+    go: ['Une main sur la poignée, paume vers l’intérieur (prise neutre).', 'Tire en ramenant le coude vers l’arrière, le long du corps.', 'Serre l’omoplate 1 s en fin de mouvement.', 'Reviens lentement en laissant l’épaule avancer un peu : le dos s’étire.', 'Toutes les reps d’un bras, puis l’autre.'],
+    br: 'Souffle en tirant, inspire en revenant.',
+    err: ['Tourner le buste pour tirer plus.', 'Tirer avec la main au lieu du coude.', 'Hausser l’épaule.'],
+    tip: ['Commence par ton bras le plus faible et fais le même nombre de reps de l’autre côté.']
+  },
+  tirage_h_semi: {
+    m: 'Milieu du dos, dorsaux, arrière des épaules',
+    set: ['Assis face à la poulie, pieds sur les cales, genoux légèrement fléchis.', 'Barre droite tenue un peu plus large que les épaules.'],
+    go: ['Buste droit, poitrine sortie, bras tendus devant.', 'Tire la barre vers le bas de la poitrine, coudes vers l’arrière.', 'Serre les omoplates 1 s.', 'Reviens lentement bras tendus, sans arrondir le dos.'],
+    br: 'Souffle en tirant, inspire en revenant.',
+    err: ['Se balancer d’avant en arrière.', 'Arrondir le bas du dos au retour.', 'Hausser les épaules.'],
+    tip: ['Le buste bouge à peine : ce sont les bras et les omoplates qui travaillent.']
+  },
+  tirage_v: {
+    m: 'Dorsaux (largeur du dos), biceps',
+    set: ['Cuisses calées sous les boudins.', 'Barre tenue un peu plus large que les épaules, paumes vers l’avant.'],
+    go: ['Buste légèrement penché en arrière, poitrine sortie.', 'Tire la barre vers le haut de la poitrine en descendant les coudes vers les hanches.', 'Serre les dorsaux 1 s en bas.', 'Remonte lentement jusqu’aux bras presque tendus.'],
+    br: 'Souffle en tirant, inspire en remontant.',
+    err: ['Tirer derrière la nuque.', 'Se jeter en arrière pour finir la rep.', 'Tirer seulement avec les bras.'],
+    tip: ['Pense à mettre tes coudes dans tes poches arrière.']
+  },
+  pullover: {
+    m: 'Dorsaux',
+    set: ['Barre droite ou corde en haut de la poulie.', 'Debout, un ou deux pas en arrière, buste penché vers l’avant (30 à 45°), dos plat.'],
+    go: ['Bras presque tendus, coudes légèrement fléchis et fixes.', 'Ramène la barre en arc de cercle jusqu’aux cuisses.', 'Serre les dorsaux 1 s.', 'Remonte lentement jusqu’aux bras dans l’alignement du buste.'],
+    br: 'Souffle en descendant, inspire en remontant.',
+    err: ['Plier les coudes : ça devient un exercice de triceps.', 'Bouger le buste.', 'Charge trop lourde.'],
+    tip: ['Imagine que tu pousses la barre vers le bas avec tes coudes.']
+  },
+  curl_pupitre: {
+    m: 'Biceps',
+    set: ['Siège réglé : aisselles calées sur le haut du pupitre.', 'Coudes en face de l’axe de la machine.'],
+    go: ['Bras presque tendus au départ.', 'Monte en pliant les coudes, bras collés au pupitre.', 'Serre 1 s en haut.', 'Redescends en 2 à 3 s jusqu’aux bras presque tendus.'],
+    err: ['Se relever avec le buste.', 'Remonter trop vite.', 'Ne pas redescendre assez.'],
+    tip: ['La descente est la partie la plus utile : ne la bâcle pas.']
+  },
+  curl_marteau: {
+    m: 'Biceps, brachial et avant-bras',
+    set: ['Assis sur un banc, dos droit (dossier vertical si possible).', 'Un haltère dans chaque main, bras le long du corps, paumes face à face.'],
+    go: ['Coudes collés au corps.', 'Monte l’haltère en gardant la paume vers l’intérieur, comme un marteau.', 'Serre 1 s en haut.', 'Redescends en 2 à 3 s. Les deux bras ensemble ou en alterné.'],
+    err: ['Balancer le buste.', 'Avancer les coudes.', 'Tourner le poignet.'],
+    tip: ['Assis, il est plus difficile de tricher avec le dos.']
+  },
+  /* ----- épaules · abdos ----- */
+  arr_poulie: {
+    m: 'Arrière des épaules (deltoïdes postérieurs)',
+    set: ['Poulies hautes, réglées vers la hauteur des épaules (vis-à-vis), sans poignée : tiens le câble ou la boule.', 'Câbles croisés : la main droite tient le câble de gauche, et inversement.'],
+    go: ['Bras devant toi à hauteur des épaules, coudes légèrement fléchis.', 'Écarte les bras vers l’arrière en arc de cercle.', 'Arrête quand les bras sont dans l’alignement du corps.', 'Reviens lentement.'],
+    err: ['Tirer avec le dos parce que c’est trop lourd.', 'Hausser les épaules.', 'Plier les coudes.'],
+    tip: ['Regarde la démo du coach pour le réglage exact.']
+  },
+  elev_front: {
+    m: 'Avant des épaules (deltoïdes antérieurs)',
+    set: ['Corde accrochée en bas de la poulie.', 'Dos à la poulie, câble entre les jambes, pieds largeur de hanches.'],
+    go: ['Bras presque tendus, mains devant les cuisses.', 'Monte la corde devant toi, au maximum à hauteur des yeux.', 'Marque un court temps en haut.', 'Redescends lentement.'],
+    err: ['Se pencher en arrière pour monter la charge.', 'Monter au-dessus de la tête.', 'Prendre de l’élan avec les jambes.'],
+    tip: ['Serre abdos et fessiers : le dos reste neutre.']
+  },
+  elev_lat: {
+    m: 'Milieu des épaules (deltoïdes latéraux)',
+    set: ['Poulie réglée à mi-hauteur, poignée simple.', 'De profil par rapport à la poulie : tu tires avec la main la plus éloignée.'],
+    go: ['Coude légèrement fléchi et fixe.', 'Monte le bras sur le côté jusqu’à hauteur de l’épaule.', 'Mène avec le coude, pas avec la main.', 'Redescends lentement en gardant la tension.'],
+    err: ['Hausser l’épaule : le trapèze prend le relais.', 'Pencher le corps pour s’aider.', 'Monter plus haut que l’épaule.'],
+    tip: ['Fais toutes les reps d’un bras, puis l’autre.']
+  },
+  crunch: {
+    m: 'Grand droit de l’abdomen (abdos)',
+    set: ['Corde accrochée en haut de la poulie.', 'À genoux face à la poulie, la corde tenue de chaque côté de la tête.'],
+    go: ['Hanches fixes au-dessus des genoux : les fesses ne descendent pas vers les talons.', 'Enroule le dos en rapprochant les coudes des cuisses.', 'Souffle fort et serre les abdos 1 s en bas.', 'Remonte lentement en déroulant le dos.'],
+    br: 'Souffle à fond en enroulant, inspire en remontant.',
+    err: ['S’asseoir sur les talons : ce sont les bras et le poids du corps qui travaillent.', 'Tirer avec les bras.', 'Garder le dos droit : il faut l’enrouler.'],
+    tip: ['Pense « côtes vers le bassin ».']
+  },
+  crunch_obl: {
+    m: 'Obliques (côtés de la taille)',
+    per: 'par côté',
+    set: ['Poignée simple en haut de la poulie.', 'À genoux, de trois quarts par rapport à la poulie, la poignée près de la tempe.'],
+    go: ['Hanches fixes.', 'Enroule le buste en descendant le coude vers le genou opposé.', 'Serre 1 s.', 'Remonte lentement. Toutes les reps d’un côté, puis l’autre.'],
+    br: 'Souffle en enroulant, inspire en remontant.',
+    err: ['Tirer avec le bras.', 'Bouger les hanches.', 'Aller trop vite.'],
+    tip: ['Mouvement court mais bien serré : la qualité compte plus que la charge.']
+  },
+  woodchop: {
+    m: 'Obliques, abdos, gainage du tronc',
+    per: 'par côté',
+    set: ['Poulie réglée en haut, poignée simple ou corde.', 'De profil, pieds un peu plus larges que les épaules, à un grand pas de la poulie.'],
+    go: ['Attrape la poignée à deux mains, bras presque tendus.', 'Tire en diagonale, du haut vers la hanche opposée, en tournant le buste.', 'Pivote sur le pied arrière : les hanches suivent.', 'Reviens lentement en contrôlant la rotation. Puis l’autre côté.'],
+    br: 'Souffle pendant la rotation, inspire en revenant.',
+    err: ['Tirer seulement avec les bras.', 'Arrondir le dos.', 'Aller trop vite et perdre le contrôle.'],
+    tip: ['Bras presque tendus : ce sont les abdos qui font tourner le buste.']
+  },
+  releve: {
+    m: 'Abdos (surtout le bas), fléchisseurs de hanche',
+    set: ['Avant-bras sur les appuis de la chaise romaine, dos collé au dossier.', 'Jambes pendantes, épaules basses.'],
+    go: ['Monte les genoux vers la poitrine.', 'En haut, enroule le bassin vers le haut : les fesses décollent du dossier.', 'Serre les abdos 1 s.', 'Redescends lentement, sans te balancer.'],
+    br: 'Souffle en montant, inspire en descendant.',
+    err: ['Prendre de l’élan.', 'Monter les genoux sans enrouler le bassin : ce sont surtout les hanches qui travaillent.', 'Laisser retomber les jambes.'],
+    tip: ['Trop facile ? Jambes plus tendues. Trop dur ? Des reps plus courtes mais propres.']
+  },
+  /* ----- cardio · gainage ----- */
+  z2: {
+    m: 'Cœur et endurance : la zone où le corps utilise le plus les graisses',
+    set: ['Tapis en pente (5 à 12 %), vélo ou elliptique.', 'Les 3 à 5 premières minutes, monte l’allure progressivement.'],
+    go: ['Trouve une allure où tu peux encore parler en phrases complètes.', 'Tu respires plus fort, sans être essoufflé.', 'Garde cette allure régulière jusqu’au bout.', 'Sur le tapis, ne te tiens pas aux poignées.'],
+    br: 'Respiration ample et régulière. Si tu ne peux plus parler, ralentis.',
+    err: ['Aller trop vite : ça devient du fractionné.', 'Se tenir aux barres du tapis.', 'S’arrêter et repartir sans cesse.'],
+    tip: ['La marche rapide en pente est idéale et douce pour le dos.']
+  },
+  planche: {
+    m: 'Abdos profonds (transverse), grand droit, fessiers',
+    set: ['Avant-bras au sol, coudes sous les épaules.', 'Jambes tendues, sur la pointe des pieds, écartées largeur de hanches.'],
+    go: ['Corps aligné de la tête aux talons.', 'Rentre légèrement le bassin, serre fessiers et abdos.', 'Pousse le sol avec les avant-bras.', 'Tiens sans bouger.'],
+    err: ['Fesses trop hautes.', 'Bas du dos qui se creuse, hanches qui tombent.', 'Tête qui pend.'],
+    tip: ['Trop dur ? Genoux au sol. Dès que la position se dégrade, arrête la série.']
+  },
+  gain_lat: {
+    m: 'Obliques, carré des lombes, moyen fessier',
+    per: '(2 par côté)',
+    set: ['Sur le côté, avant-bras au sol, coude sous l’épaule.', 'Jambes tendues l’une sur l’autre, ou pieds décalés pour plus d’équilibre.'],
+    go: ['Monte les hanches : tête, bassin et pieds alignés.', 'Garde les hanches hautes, sans basculer en avant ni en arrière.', 'Tiens le temps prévu, puis change de côté.'],
+    err: ['Hanches qui tombent.', 'Épaule qui s’affaisse : pousse le sol.', 'Bassin qui tourne vers le sol.'],
+    tip: ['Trop dur ? Genoux pliés au sol.']
+  },
+  birddog: {
+    m: 'Muscles profonds du dos, fessiers, abdos (stabilité)',
+    per: 'par côté',
+    set: ['À quatre pattes : mains sous les épaules, genoux sous les hanches.', 'Dos plat, regard vers le sol.'],
+    go: ['Tends lentement le bras droit vers l’avant et la jambe gauche vers l’arrière.', 'Tiens 2 s bras et jambe à l’horizontale, sans bouger le bassin.', 'Reviens lentement, puis change de côté.'],
+    br: 'Souffle en tendant, inspire en revenant.',
+    err: ['Lever la jambe trop haut : le dos se creuse.', 'Bassin qui tourne.', 'Aller vite.'],
+    tip: ['Imagine un verre d’eau posé sur le bas de ton dos : il ne doit pas tomber.']
+  },
+  deadbug: {
+    m: 'Abdos profonds, grand droit',
+    per: 'par côté',
+    set: ['Allongé sur le dos, bras tendus vers le plafond.', 'Hanches et genoux pliés à 90°, tibias à l’horizontale.'],
+    go: ['Plaque le bas du dos au sol.', 'Descends lentement le bras droit derrière la tête et la jambe gauche vers le sol.', 'Arrête juste avant que le dos ne décolle.', 'Reviens, puis change de côté.'],
+    br: 'Souffle longuement pendant que tu tends le bras et la jambe.',
+    err: ['Bas du dos qui décolle du sol.', 'Aller trop vite.', 'Bloquer sa respiration.'],
+    tip: ['Trop dur ? Ne bouge que les jambes, bras fixes.']
+  },
+  echauf_c: {
+    m: 'Cœur et jambes : prépare le corps à l’effort',
+    go: ['Commence très facile.', 'Augmente un peu l’allure chaque minute.', 'Termine à une allure où tu commences à respirer plus fort.'],
+    tip: ['Ne saute jamais l’échauffement avant le fractionné.']
+  },
+  hiit: {
+    m: 'Cœur et capacité cardio ; grosse dépense d’énergie en peu de temps',
+    set: ['Vélo ou elliptique : pas de course, zéro impact pour le dos.', 'Lance le minuteur intégré, il annonce chaque phase.'],
+    go: ['30 s rapide : intense, tu ne peux plus parler (environ 8 sur 10).', '60 s lent : récupère en continuant à pédaler doucement.', 'Garde la même intensité sur tous les tours.'],
+    br: 'Pendant le rapide, tu respires fort : c’est normal. Pendant le lent, calme ta respiration.',
+    err: ['Partir trop fort et être épuisé dès le 4e tour.', 'S’arrêter complètement pendant la récup.'],
+    tip: ['Sur le vélo, monte la résistance plutôt que de pédaler n’importe comment.']
+  },
+  calme: {
+    m: 'Retour progressif au calme : cœur et respiration',
+    go: ['Allure facile, où tu peux parler.', 'Laisse le cœur et la respiration redescendre.', 'Termine par 1 à 2 minutes très lentes.']
+  },
+  mobilite: {
+    m: 'Hanches, fessiers, pectoraux, dos',
+    go: ['Fente basse, genou arrière au sol : étire l’avant de la hanche, 30 s par côté.', 'Allongé, cheville sur le genou opposé, ramène la jambe vers toi : étire le fessier, 30 s par côté.', 'Avant-bras contre un mur, tourne doucement le buste : étire le pectoral, 30 s par côté.', 'À genoux, bras tendus au sol, fesses vers les talons : étire le dos, 30 s.', 'Refais le circuit une 2e fois.'],
+    br: 'Respire lentement : à chaque expiration, relâche un peu plus.',
+    err: ['Forcer dans la douleur.', 'Faire des à-coups.'],
+    tip: ['Un étirement se sent, mais ne fait jamais mal.']
+  },
+  /* ----- bibliothèque ----- */
+  dc_machine: {
+    m: 'Pectoraux, triceps, avant des épaules',
+    set: ['Siège réglé : poignées à hauteur du milieu de la poitrine.', 'Dos et tête collés au dossier, omoplates serrées, pieds à plat.'],
+    go: ['Pousse les poignées devant toi jusqu’aux bras presque tendus.', 'Reviens en 2 à 3 s jusqu’à sentir l’étirement des pectoraux.', 'Coudes à environ 45° du buste.'],
+    br: 'Souffle en poussant, inspire en revenant.',
+    err: ['Décoller le dos ou les épaules du dossier.', 'Verrouiller les coudes.', 'Laisser les poids claquer au retour.'],
+    tip: ['La machine guide le mouvement : idéal pour progresser en sécurité.']
+  },
+  dc_halteres: {
+    m: 'Pectoraux, triceps, avant des épaules',
+    set: ['Banc plat. Assieds-toi haltères sur les cuisses, allonge-toi en les gardant contre la poitrine.', 'Omoplates serrées, pieds à plat.'],
+    go: ['Haltères au-dessus de la poitrine, paumes vers les pieds.', 'Descends en 2 à 3 s jusqu’au niveau de la poitrine, coudes à 45°.', 'Pousse en rapprochant un peu les haltères.', 'Ne verrouille pas les coudes en haut.'],
+    br: 'Inspire en descendant, souffle en poussant.',
+    err: ['Coudes écartés à 90°.', 'Fesses qui décollent du banc.', 'Rebondir en bas.'],
+    tip: ['Pour te relever, ramène les haltères sur les cuisses en te redressant.']
+  },
+  incline_machine: {
+    m: 'Pectoraux (haut), avant des épaules, triceps',
+    set: ['Siège réglé : poignées au niveau du haut de la poitrine.', 'Dos collé au dossier, omoplates serrées.'],
+    go: ['Pousse vers le haut et l’avant jusqu’aux bras presque tendus.', 'Reviens en 2 à 3 s.', 'Épaules basses tout du long.'],
+    br: 'Souffle en poussant, inspire en revenant.',
+    err: ['Hausser les épaules.', 'Décoller le dos.', 'Retour trop rapide.'],
+    tip: ['Bonne alternative au développé incliné haltères si tu manques de stabilité.']
+  },
+  ecarte_poulie: {
+    m: 'Pectoraux',
+    set: ['Deux poulies à hauteur des épaules ou un peu plus haut, poignées simples.', 'Un pas en avant, un pied devant l’autre, buste légèrement penché.'],
+    go: ['Bras ouverts, coudes légèrement fléchis et fixes.', 'Rapproche les mains devant la poitrine en arc de cercle.', 'Serre 1 s.', 'Reviens lentement jusqu’à sentir l’étirement des pectoraux.'],
+    err: ['Plier et tendre les coudes.', 'Ouvrir trop loin en arrière.', 'Se pencher de plus en plus.'],
+    tip: ['Poulies plus hautes : bas des pectoraux. Plus basses : haut des pectoraux.']
+  },
+  pompes: {
+    m: 'Pectoraux, triceps, avant des épaules, gainage',
+    set: ['Mains au sol un peu plus larges que les épaules.', 'Corps aligné de la tête aux talons, abdos et fessiers serrés.'],
+    go: ['Descends la poitrine vers le sol en 2 s, coudes à environ 45°.', 'Va le plus bas possible en gardant le corps droit.', 'Pousse le sol pour remonter, bras presque tendus.'],
+    br: 'Inspire en descendant, souffle en poussant.',
+    err: ['Hanches qui tombent, dos creusé.', 'Fesses en l’air.', 'Coudes écartés à 90°.', 'Demi-mouvements.'],
+    tip: ['Trop dur ? Mains sur un banc (pompes inclinées) ou genoux au sol.']
+  },
+  tirage_v_serre: {
+    m: 'Dorsaux, biceps',
+    set: ['Poignée triangle (prise serrée, paumes face à face).', 'Cuisses calées sous les boudins.'],
+    go: ['Buste légèrement penché en arrière, poitrine sortie.', 'Tire la poignée vers le haut de la poitrine, coudes près du corps.', 'Serre 1 s en bas.', 'Remonte lentement jusqu’aux bras presque tendus.'],
+    br: 'Souffle en tirant, inspire en remontant.',
+    err: ['Se balancer.', 'Hausser les épaules en bas.', 'Tirer seulement avec les bras.'],
+    tip: ['Coudes vers les hanches, comme au tirage vertical classique.']
+  },
+  rowing_appui: {
+    m: 'Milieu du dos, dorsaux, arrière des épaules',
+    set: ['Poitrine contre l’appui ; siège réglé pour que les poignées soient à hauteur d’épaules ou un peu plus bas.', 'Pieds bien posés.'],
+    go: ['Tire les poignées en ramenant les coudes vers l’arrière.', 'Serre les omoplates 1 s.', 'Reviens lentement, bras tendus.', 'La poitrine ne quitte jamais l’appui.'],
+    br: 'Souffle en tirant, inspire en revenant.',
+    err: ['Décoller la poitrine pour tirer plus lourd.', 'Hausser les épaules.', 'Revenir trop vite.'],
+    tip: ['Le buste en appui protège le bas du dos.']
+  },
+  rowing_uni: {
+    m: 'Dorsaux, milieu du dos, biceps',
+    per: 'par bras',
+    set: ['Main et genou du même côté sur un banc plat, l’autre pied au sol.', 'Dos plat, parallèle au sol ; haltère dans la main libre, bras tendu.'],
+    go: ['Tire l’haltère vers la hanche, coude près du corps.', 'Serre le dos 1 s en haut.', 'Redescends lentement jusqu’au bras tendu.', 'Toutes les reps d’un bras, puis l’autre.'],
+    br: 'Souffle en tirant, inspire en descendant.',
+    err: ['Tourner le buste pour monter la charge.', 'Arrondir le dos.', 'Tirer vers l’épaule au lieu de la hanche.'],
+    tip: ['Pense à ramener le coude dans ta poche.']
+  },
+  pulldown_bt: {
+    m: 'Dorsaux',
+    set: ['Barre droite en haut de la poulie.', 'Debout, un pas en arrière, buste légèrement penché, dos plat.'],
+    go: ['Bras presque tendus, coudes fixes.', 'Ramène la barre en arc de cercle jusqu’aux cuisses.', 'Serre les dorsaux 1 s.', 'Remonte lentement.'],
+    br: 'Souffle en descendant, inspire en remontant.',
+    err: ['Plier les coudes.', 'Bouger le buste.', 'Charge trop lourde.'],
+    tip: ['Excellent pour apprendre à sentir tes dorsaux.']
+  },
+  face_pull: {
+    m: 'Arrière des épaules, haut du dos, muscles qui stabilisent l’épaule',
+    set: ['Corde à la poulie, réglée à hauteur du visage ou un peu au-dessus.', 'Recule d’un pas, bras tendus devant toi.'],
+    go: ['Tire la corde vers ton front, coudes hauts et écartés.', 'En fin de mouvement, écarte les mains de chaque côté du visage.', 'Serre 1 s.', 'Reviens lentement.'],
+    br: 'Souffle en tirant, inspire en revenant.',
+    err: ['Coudes trop bas.', 'Se pencher en arrière.', 'Charge trop lourde.'],
+    tip: ['Très bon pour la posture et la santé des épaules.']
+  },
+  elev_lat_db: {
+    m: 'Milieu des épaules (deltoïdes latéraux)',
+    set: ['Assis au bout d’un banc, ou dos calé contre un dossier vertical.', 'Haltères légers le long du corps.'],
+    go: ['Coudes légèrement fléchis.', 'Monte les bras sur les côtés jusqu’à hauteur des épaules.', 'Mène avec les coudes, mains à hauteur des coudes.', 'Redescends en 2 à 3 s.'],
+    err: ['Hausser les épaules.', 'Balancer le buste.', 'Monter trop haut.'],
+    tip: ['Mieux vaut léger et propre : ce muscle progresse avec des reps contrôlées.']
+  },
+  elev_lat_machine: {
+    m: 'Milieu des épaules (deltoïdes latéraux)',
+    set: ['Siège réglé : épaules en face de l’axe de la machine.', 'Bras contre les coussins.'],
+    go: ['Monte les bras sur les côtés jusqu’à hauteur des épaules.', 'Garde 1 s en haut.', 'Redescends lentement.'],
+    err: ['Hausser les épaules.', 'Donner des à-coups.'],
+    tip: ['La machine garde la tension tout du long : parfait en fin de séance.']
+  },
+  oiseau_machine: {
+    m: 'Arrière des épaules, haut du dos',
+    set: ['Assis face au dossier de la machine (pec deck), poitrine contre l’appui.', 'Poignées à hauteur des épaules, bras tendus devant.'],
+    go: ['Écarte les bras vers l’arrière, coudes légèrement fléchis.', 'Arrête quand les bras sont dans l’alignement du corps.', 'Reviens lentement.'],
+    err: ['Serrer fort les omoplates : c’est l’arrière de l’épaule qui doit travailler.', 'Hausser les épaules.'],
+    tip: ['Pense « mains loin sur les côtés ».']
+  },
+  curl_incline: {
+    m: 'Biceps (surtout la longue portion)',
+    set: ['Banc incliné à 45–60°, dos et tête collés.', 'Bras pendants le long du corps, paumes vers l’avant.'],
+    go: ['Monte les haltères en pliant les coudes, coudes immobiles.', 'Serre 1 s en haut.', 'Redescends lentement jusqu’au bras tendu.'],
+    err: ['Avancer les coudes.', 'Décoller les épaules du banc.'],
+    tip: ['Prends plus léger qu’au curl assis : l’étirement rend l’exercice plus dur.']
+  },
+  curl_poulie: {
+    m: 'Biceps, avant-bras',
+    set: ['Barre droite ou EZ en bas de la poulie.', 'Debout face à la poulie, un petit pas en arrière.'],
+    go: ['Coudes collés au corps.', 'Monte la barre jusqu’à la poitrine.', 'Serre 1 s.', 'Redescends lentement.'],
+    err: ['Balancer le buste.', 'Avancer les coudes.'],
+    tip: ['La poulie garde la tension même en bas : contrôle chaque descente.']
+  },
+  curl_concentre: {
+    m: 'Biceps',
+    per: 'par bras',
+    set: ['Assis au bout d’un banc, jambes écartées.', 'Coude calé contre l’intérieur de la cuisse.'],
+    go: ['Monte l’haltère vers l’épaule.', 'Serre 1 s en haut.', 'Redescends lentement jusqu’au bras tendu.', 'Toutes les reps d’un bras, puis l’autre.'],
+    err: ['Bouger le coude.', 'Lancer l’haltère avec le dos.'],
+    tip: ['Regarde ton biceps travailler : ça aide à bien le contracter.']
+  },
+  barre_front: {
+    m: 'Triceps',
+    set: ['Allongé sur un banc plat, barre EZ tenue bras tendus au-dessus de la poitrine.', 'Mains à largeur d’épaules, sur les prises inclinées.'],
+    go: ['Bras légèrement inclinés vers la tête.', 'Plie les coudes pour descendre la barre vers le front (ou juste derrière la tête).', 'Coudes fixes, pointés vers le plafond.', 'Remonte en tendant les bras.'],
+    br: 'Inspire en descendant, souffle en tendant les bras.',
+    err: ['Écarter les coudes.', 'Bouger les épaules.', 'Descendre vite : la barre est au-dessus du visage.'],
+    tip: ['Commence léger et contrôle toujours la descente.']
+  },
+  tri_nuque: {
+    m: 'Triceps (surtout la longue portion)',
+    set: ['Corde à la poulie basse.', 'Dos à la poulie, un pied devant l’autre ; corde derrière la tête, coudes vers le haut.'],
+    go: ['Tends les bras vers le haut.', 'Écarte les bouts de la corde en fin de mouvement.', 'Reviens lentement derrière la tête, coudes fixes.'],
+    br: 'Souffle en tendant les bras, inspire en revenant.',
+    err: ['Coudes qui s’écartent.', 'Creuser le bas du dos.'],
+    tip: ['Serre les abdos pour garder le dos neutre.']
+  },
+  tri_uni: {
+    m: 'Triceps',
+    per: 'par bras',
+    set: ['Poignée simple en haut de la poulie.', 'Debout face à la poulie.'],
+    go: ['Coude collé au corps.', 'Pousse la poignée vers le bas jusqu’au bras tendu.', 'Remonte lentement.', 'Toutes les reps d’un bras, puis l’autre.'],
+    err: ['Coude qui avance.', 'Pousser avec l’épaule.'],
+    tip: ['Parfait pour équilibrer un bras plus faible que l’autre.']
+  },
+  legcurl_assis: {
+    m: 'Ischio-jambiers (arrière des cuisses)',
+    set: ['Genoux en face de l’axe de la machine.', 'Boudin sur le bas des mollets ; coussin de cuisse bien serré au-dessus des genoux.'],
+    go: ['Ramène les talons sous le siège.', 'Serre 1 s.', 'Reviens lentement jusqu’aux jambes presque tendues.'],
+    err: ['Décoller les fesses.', 'Laisser remonter la charge vite.'],
+    tip: ['Buste un peu penché en avant : les ischios s’étirent mieux.']
+  },
+  presse_uni: {
+    m: 'Quadriceps, fessiers',
+    per: 'par jambe',
+    set: ['Un pied au milieu de la plateforme, l’autre au sol ou sur le côté.', 'Dos bien calé.'],
+    go: ['Descends lentement, genou dans l’axe du pied.', 'Pousse avec tout le pied pour remonter, sans verrouiller.', 'Toutes les reps d’une jambe, puis l’autre.'],
+    err: ['Genou qui rentre vers l’intérieur.', 'Fesses qui décollent en bas.'],
+    tip: ['Charge bien plus légère qu’à deux jambes : commence à moins de la moitié.']
+  },
+  kickback: {
+    m: 'Fessiers',
+    per: 'par jambe',
+    set: ['Sangle de cheville accrochée en bas de la poulie.', 'Face à la poulie, mains sur la machine, buste légèrement penché.'],
+    go: ['Jambe presque tendue, pousse le talon vers l’arrière.', 'Serre le fessier 1 s, sans cambrer.', 'Reviens lentement.', 'Toutes les reps d’une jambe, puis l’autre.'],
+    err: ['Cambrer le dos pour monter la jambe plus haut.', 'Bassin qui tourne.', 'Prendre de l’élan.'],
+    tip: ['Mouvement court et serré : c’est le fessier qui pousse, pas le dos.']
+  },
+  abducteurs: {
+    m: 'Moyen et petit fessier (côté des hanches)',
+    set: ['Assis, dos collé, coussins contre l’extérieur des genoux.'],
+    go: ['Écarte les jambes le plus loin possible.', 'Garde 1 s.', 'Reviens lentement, sans laisser les poids se toucher.'],
+    err: ['À-coups.', 'Revenir trop vite.'],
+    tip: ['Buste légèrement penché en avant : tu sens plus les fessiers.']
+  },
+  adducteurs: {
+    m: 'Adducteurs (intérieur des cuisses)',
+    set: ['Assis, dos collé, coussins contre l’intérieur des genoux.', 'Ouverture de départ confortable, sans forcer l’étirement.'],
+    go: ['Serre les jambes l’une contre l’autre.', 'Garde 1 s.', 'Reviens lentement.'],
+    err: ['Ouvrir trop au départ.', 'À-coups.'],
+    tip: ['Augmente l’ouverture petit à petit, au fil des séances.']
+  },
+  mollets_presse: {
+    m: 'Mollets',
+    set: ['Assis à la presse, jambes tendues sans verrouiller, sécurités à portée de main.', 'Seul l’avant des pieds sur le bas de la plateforme, talons dans le vide.'],
+    go: ['Pousse avec la pointe des pieds le plus loin possible.', 'Garde 1 s.', 'Reviens lentement en laissant les talons s’étirer.'],
+    err: ['Plier les genoux.', 'Pieds qui glissent : garde-les bien posés.'],
+    tip: ['Remets les sécurités avant de lâcher la plateforme.']
+  },
+  crunch_machine: {
+    m: 'Abdos',
+    set: ['Siège réglé, pieds calés, poignées à hauteur de poitrine.'],
+    go: ['Enroule le buste vers les cuisses.', 'Souffle et serre 1 s.', 'Reviens lentement sans relâcher la tension.'],
+    br: 'Souffle à fond en enroulant.',
+    err: ['Tirer avec les bras.', 'Prendre de l’élan.'],
+    tip: ['Pense « côtes vers le bassin ».']
+  },
+  pallof: {
+    m: 'Obliques, abdos profonds : le tronc résiste à la rotation',
+    per: 'par côté',
+    set: ['Poignée à la poulie, à hauteur de poitrine.', 'De profil, pieds largeur d’épaules, poignée tenue à deux mains contre le sternum.'],
+    go: ['Pousse la poignée droit devant toi jusqu’aux bras tendus.', 'Tiens 2 s sans laisser le buste tourner.', 'Ramène lentement contre la poitrine.', 'Toutes les reps, puis change de côté.'],
+    br: 'Souffle en poussant, respire normalement pendant la tenue.',
+    err: ['Laisser le buste tourner vers la poulie.', 'Hausser les épaules.'],
+    tip: ['Plus tu t’éloignes de la poulie, plus c’est dur.']
+  },
+  velo: {
+    m: 'Cœur, quadriceps, fessiers',
+    set: ['Selle réglée : jambe presque tendue quand la pédale est en bas.', 'Guidon à une hauteur confortable, dos droit.'],
+    go: ['Pédale à une allure régulière.', 'Tu dois pouvoir parler.', 'Ajuste la résistance plutôt que de pédaler très vite.'],
+    err: ['Selle trop basse : les genoux souffrent.', 'Résistance trop faible : tu pédales dans le vide.'],
+    tip: ['Zéro impact : parfait les jours où le dos ou les genoux tirent.']
+  },
+  elliptique: {
+    m: 'Cœur, jambes, et un peu le haut du corps',
+    set: ['Pieds à plat sur les pédales, buste droit.'],
+    go: ['Pousse et tire les poignées pour faire travailler aussi le haut du corps.', 'Allure régulière, tu peux parler.'],
+    err: ['Se pencher en avant sur les poignées.', 'Résistance trop faible.'],
+    tip: ['Zéro impact, idéal pour le dos.']
+  },
+  marche_incl: {
+    m: 'Cœur, fessiers, mollets',
+    set: ['Pente de 8 à 12 %, vitesse de 4,5 à 6 km/h.'],
+    go: ['Marche droit, sans te tenir aux barres.', 'Foulées actives, bras qui balancent.'],
+    err: ['Se tenir aux barres : l’effort chute.', 'Pente trop forte : le bas du dos se cambre.'],
+    tip: ['Si tu dois te tenir, baisse la pente ou la vitesse.']
+  },
+  stepper: {
+    m: 'Cœur, fessiers, quadriceps',
+    set: ['Buste droit, mains posées légèrement (pas d’appui).'],
+    go: ['Marches complètes, pied bien à plat.', 'Rythme régulier.'],
+    err: ['S’appuyer de tout son poids sur les poignées.', 'Petits pas rapides.'],
+    tip: ['Mieux vaut lent et complet que rapide et court.']
+  }
+};
+
+/* ---------- programme expliqué (calculé depuis les données) ---------- */
+function fmtRest(sec) { sec = Math.round(sec || 0); if (sec < 60) return sec + NB + 's'; const m = Math.floor(sec / 60), s = sec % 60; return m + NB + 'min' + (s ? NB + pad(s) : ''); }
+function ssPartner(ex) {
+  if (!ex.ss) return null;
+  const s = SESS[ex.tpl]; if (!s) return null;
+  return s.ex.find(e => e.ss === ex.ss && e.id !== ex.id) || null;
+}
+function schemeWords(ex, per) {
+  const s = ex.s, n = s.length, P = per ? ' ' + per : '';
+  if (ex.mode === 'min') {
+    if (ex.timer && ex.timer.n > 1) return ex.timer.n + ' tours : ' + ex.timer.w + NB + 's rapide, puis ' + ex.timer.r + NB + 's lent (' + s[0].r + NB + 'min en tout)';
+    return s[0].r + ' minutes en continu';
+  }
+  if (s.some(x => x.d)) return plural(n / 2, 'série') + ' dégressives' + P + ' : ' + s[0].r + ' reps lourdes, puis tout de suite ' + s[1].r + ' reps plus légères (baisse la charge), sans pause entre les deux';
+  const G = [];
+  s.forEach(x => { const g = G[G.length - 1]; if (g && g.r === x.r) g.n++; else G.push({ r: x.r, n: 1 }); });
+  const one = g => g.r === 'max' ? plural(g.n, 'série') + ' au maximum de répétitions propres' : plural(g.n, 'série') + ' de ' + g.r + (ex.mode === 'sec' ? ' secondes de tenue' : ' répétitions');
+  if (G.length === 1) return one(G[0]) + P;
+  return G.map(one).join(', puis ') + P + (ex.mode ? '' : ', avec une charge un peu plus légère pour les dernières');
+}
+function exProg(ex, I) {
+  const R = [], weighted = !ex.mode && ex.load !== 'pdc' && ex.load !== 'lest';
+  const pr = ssPartner(ex), dropS = ex.s.some(x => x.d);
+  R.push(['list', '#0A84FF', 'Séries et répétitions', schemeWords(ex, I && I.per) + '.' + (pr ? ' En superset avec « ' + esc(pr.n) + ' » : enchaîne les deux exercices sans pause, puis repos.' : '')]);
+  if (ex.mode !== 'min' && restFor(ex)) R.push(['timer', '#FF9F0A', 'Repos', fmtRest(restFor(ex)) + (pr ? ' après chaque superset' : dropS ? ' après chaque série dégressive' : ' entre les séries') + '. Le chrono se lance quand tu valides une série.']);
+  if (weighted) R.push(['scale', '#5E5CE6', 'Charge', 'La dernière rep de chaque série doit être difficile mais propre. Si tu pouvais en faire 3 de plus, c’est trop léger.' + (ex.unit === 'kg par haltère' ? ' Le poids noté est celui d’un seul haltère.' : '')]);
+  else if (ex.load === 'lest') R.push(['scale', '#5E5CE6', 'Charge', 'Au poids du corps. Quand c’est trop facile, ajoute un lest (ceinture ou haltère) : note seulement le lest en kg.']);
+  else if (ex.load === 'pdc') R.push(['scale', '#5E5CE6', 'Charge', 'Au poids du corps : c’est la qualité des reps qui compte.']);
+  if (hasPal(ex)) R.push(['stairs', '#30D158', 'Échauffement de l’exercice', 'Avant ta 1re série : 3 paliers de 20, 15 puis 12 reps, à environ 65 %, 77 % et 90 % de ta charge de travail. L’app te les calcule.']);
+  if (weighted || ex.load === 'lest') {
+    const G = []; ex.s.forEach(x => { if (G.indexOf(x.r) < 0 && x.r !== 'max') G.push(x.r); });
+    const tops = dropS ? topOf(ex.s[0].r) + ' reps sur la partie lourde et ' + topOf(ex.s[1].r) + ' sur la partie légère, à chaque série'
+      : G.length > 1 ? topOf(G[0]) + ' reps sur les séries de ' + G[0] + ' et ' + topOf(G[1]) + ' sur celles de ' + G[1] : topOf(G[0]) + ' reps sur toutes les séries';
+    const add = ex.load === 'lest' ? 'ajoute ' + kg(ex.inc) + NB + 'kg de lest' : 'ajoute ' + kg(ex.inc) + NB + 'kg' + (ex.unit === 'kg par haltère' ? ' par haltère' : '');
+    R.push(['arrowUp', '#30D158', 'Progression', 'Gagne 1 rep par série à chaque séance. Quand tu atteins ' + tops + ', ' + add + ' et repars à ' + G.join(' et ') + ' reps.' + (weighted ? ' 3 séances sans progrès : l’app te propose une séance allégée (−10 %) pour mieux repartir.' : '')]);
+  } else if (ex.load === 'pdc') R.push(['arrowUp', '#30D158', 'Progression', ex.s[0].r === 'max' ? 'Vise 1 rep de plus par série à chaque séance.' : 'Gagne 1 rep par série jusqu’à ' + topOf(ex.s[0].r) + ', puis ralentis : 2 à 3 s par rep.']);
+  else if (ex.mode === 'sec') R.push(['arrowUp', '#30D158', 'Progression', 'Gagne 5 s par série à chaque séance, jusqu’à 60 s.']);
+  else if (ex.mode === 'min') R.push(['arrowUp', '#30D158', 'Progression', 'Même durée. Avec le temps, monte un peu l’allure, la pente ou la résistance en restant à la bonne intensité.']);
+  if (!ex.mode) R.push(['repeat', '#64D2FF', 'Tempo', '2 à 3 s pour la phase de retour (la descente), 1 s pour l’effort, sans à-coup.']);
+  return R;
+}
+function brDefault(ex) {
+  if (ex.mode === 'sec') return 'Respire calmement et en continu, sans bloquer ta respiration.';
+  if (ex.mode === 'min') return 'Respiration régulière : tu dois pouvoir parler, sauf pendant les phases rapides.';
+  return 'Souffle pendant l’effort, inspire pendant le retour. Ne bloque pas ta respiration.';
+}
+
+/* ---------- la fiche ---------- */
+function exInfo(id) {
+  if (!EXI[id]) return;
+  if (sheetOpen('exinfo')) closeSheet('exinfo');
+  openSheet({ id: 'exinfo', cls: 'full', render: () => exInfoHTML(id) });
+}
+function fxList(cls, icn, items) { return '<ul class="fx-ul ' + cls + '">' + items.map(x => '<li>' + ic(icn) + '<span>' + esc(x) + '</span></li>').join('') + '</ul>'; }
+function exInfoHTML(id) {
+  const ex = EXI[id], I = EXINFO[id] || {}, s = SESS[ex.tpl] || SESS.repos, last = lastPerf(id), goal = coachGoal(ex, last);
+  const eb = ex.custom ? 'Mon exercice · ' + GRP[exGroup(ex)].n : ex.lib ? 'Bibliothèque · ' + GRP[exGroup(ex)].n : s.name;
+  const mus = I.m || (ex.mus || []).map(m => MUS_FR[m]).filter(Boolean).join(', ');
+  let h = shHead('Fiche exercice') + '<div class="sh-body" style="' + cs(s) + '">';
+  h += '<div class="fx-top"><div class="tiny" style="font-weight:700;color:var(--c);letter-spacing:.05em;text-transform:uppercase">' + eb + '</div><div class="fx-n">' + esc(ex.n) + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><span class="chip c">' + esc(ex.eq) + '</span><span class="chip c">' + schemeX(ex) + '</span>' + (ex.unit ? '<span class="chip">' + ex.unit + '</span>' : '') + '</div></div>';
+  if (mus) h += '<div class="card fx-mus">' + bodySVG(ex.mus || [], s.color) + '<div><div class="fx-k">Muscles travaillés</div><div class="fx-v">' + esc(mus) + '</div></div></div>';
+  if (ex.note) h += '<div class="card fx-note">' + ic('info') + '<span><b>Consigne du coach :</b> ' + esc(ex.note) + '</span></div>';
+  h += '<div class="lhd">Ton programme</div><div class="card fx">' + exProg(ex, I).map(r => '<div class="fx-i"><span class="tile" style="--c:' + r[1] + '">' + ic(r[0]) + '</span><div><div class="fx-k">' + r[2] + '</div><div class="fx-v">' + r[3] + '</div></div></div>').join('') + '</div>';
+  if (goal) h += '<div class="xgoal fx-goal' + (goal.k === 'up' ? ' up' : '') + '">' + ic(goal.k === 'up' ? 'arrowUp' : goal.k === 'dl' ? 'later' : 'target') + '<span><b>Aujourd’hui : </b>' + goal.t + '</span></div>';
+  if (I.set) h += '<div class="lhd">Réglage et position</div><div class="card fx-c">' + fxList('set', 'sliders', I.set) + '</div>';
+  if (I.go) h += '<div class="lhd">Le mouvement</div><div class="card fx-c"><ol class="fx-ol">' + I.go.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol></div>';
+  h += '<div class="lhd">Respiration</div><div class="card fx-c"><div class="fx-p">' + esc(I.br || brDefault(ex)) + '</div></div>';
+  if (I.err) h += '<div class="lhd">Erreurs à éviter</div><div class="card fx-c">' + fxList('bad', 'x', I.err) + '</div>';
+  const tips = (I.tip || []).slice();
+  if (id === 'z2' && typeof hrZ2 === 'function' && hrZ2()) tips.push('Avec une montre cardio, vise ' + hrZ2() + '.');
+  if (tips.length) h += '<div class="lhd">Conseils</div><div class="card fx-c">' + fxList('good', 'check', tips) + '</div>';
+  if (!EXINFO[id]) h += '<div class="foot">Exercice sans fiche détaillée : suis les règles de ton programme ci-dessus, et regarde une vidéo pour la technique.</div>';
+  h += '<div class="list ic">' + (ex.vid ? '<a class="row tap" href="' + ex.vid + '" target="_blank" rel="noopener"><span class="tile" style="--c:#FF453A">' + ic('video') + '</span><div class="rt"><div class="t1">Démo du coach</div><div class="t2">' + (ex.vidNote ? 'Vidéo · ' + esc(ex.vidNote) : 'Vidéo choisie par ton coach') + '</div></div>' + ic('ext', 'chev') + '</a>'
+    : '<a class="row tap" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.n + ' exécution musculation') + '" target="_blank" rel="noopener"><span class="tile" style="--c:#FF453A">' + ic('video') + '</span><div class="rt"><div class="t1">Voir des vidéos</div><div class="t2">Recherche YouTube</div></div>' + ic('ext', 'chev') + '</a>') +
+    row('chart', s.color, 'Historique et progression', last ? 'Dernière fois ' + relDay(last.date).toLowerCase() : 'Pas encore fait', 'exDetail', ' data-id="' + id + '"') + '</div>';
+  h += exActions(ex);
+  return h + '</div>';
+}
+const MUS_FR = { chest: 'pectoraux', triceps: 'triceps', biceps: 'biceps', forearms: 'avant-bras', lats: 'dorsaux', traps: 'trapèzes', lowerback: 'lombaires', delts_front: 'avant des épaules', delts_side: 'milieu des épaules', delts_rear: 'arrière des épaules', quads: 'quadriceps', hamstrings: 'ischio-jambiers', glutes: 'fessiers', calves: 'mollets', abs: 'abdos', obliques: 'obliques' };
+
+/* =========================================================
    NAVIGATION, ÉVÉNEMENTS, DÉMARRAGE
    ========================================================= */
 let TAB = 'today';
@@ -5001,11 +5843,11 @@ const ACT = {
   seg: t => {
     const n = t.dataset.name, v = t.dataset.v;
     haptic();
-    if (n === 'tt') { day(dkey(), true).tt = v; save(); refresh(); if (S.settings.mode === 'planning') natReminders(); }
+    if (n === 'tt') { const t0 = dkey(), mv = moveOf(t0); day(t0, true).tt = v; if (mv && v === 'off' && isTrain(SESS[mv])) S.moves[t0] = 'repos'; else if (mv === 'repos' && v !== 'off') delete S.moves[t0]; save(); refresh(); natReminders(); }
     else if (n === 'prog') { PROG_SEG = v; refresh(); }
     else if (n === 'range') { RANGE = v; refresh(); }
     else if (n === 'sex') { S.profile.sex = v; save(); refresh(); rerenderSheet('settings'); }
-    else if (n === 'mode') { if (v !== 'fixed' && S.settings.mode === 'fixed') rotFromLast(); S.settings.mode = v; if (v === 'planning') { plSync(); S.plan = { sig: plSigNow(), at: Date.now() }; } save(); refresh(); rerenderSheet('settings'); natReminders(); }
+    else if (n === 'mode') { if (v === S.settings.mode) return; movesClear(seqMode()); if (v !== 'fixed' && S.settings.mode === 'fixed') rotFromLast(); S.settings.mode = v; if (v === 'planning') { plSync(); S.plan = { sig: plSigNow(), at: Date.now() }; } save(); refresh(); rerenderSheet('settings'); natReminders(); }
     else if (n === 'train') { S.settings.trainTime = v; save(); refresh(); rerenderSheet('settings'); natReminders(); }
     else if (n === 'theme') { S.settings.theme = v; save(); applyTheme(); refresh(); rerenderSheet('settings'); }
     else if (n === 'shop') { SHOP_DAYS = +v; rerenderSheet('shop'); }
@@ -5028,7 +5870,15 @@ const ACT = {
   weekPlan: () => openSheet({ id: 'weekplan', cls: 'full', render: weekPlanHTML }),
   planDay: t => plDaySheet(t.dataset.k),
   ringsInfo: () => ringsInfo(),
-  dayPeek: t => { const k = t.dataset.k; if (k > dkey()) { if (S.settings.mode === 'planning') { plDaySheet(k); return; } const p = planFor(k); if (isTrain(p)) sessionDetail(p.id); else daySheetRest(); } else daySheet(k); },
+  dayPeek: t => { const k = t.dataset.k; if (k > dkey()) { if (S.settings.mode === 'planning') { plDaySheet(k); return; } const p = planFor(k); if (isTrain(p)) sessionDetail(p.id, false, k); else restDaySheet(k); } else daySheet(k); },
+  moveDay: t => moveSheet(t.dataset.k),
+  moveTo: t => moveTo(t.dataset.k, t.dataset.j),
+  movesReset: () => confirmDlg('Revenir au plan prévu ?', 'Tes changements de jour à venir sont annulés.', 'Rétablir', false, movesReset),
+  restDay: t => restDaySheet(t.dataset.k),
+  schedOpen: () => schedSheet(),
+  schedDay: t => schedPick(+t.dataset.d),
+  schedReset: () => schedReset(),
+  exInfo: t => exInfo(t.dataset.id),
   habit: t => {
     const id = t.dataset.id, k = dkey(), r = day(k, true);
     POP = 'hab:' + id;
@@ -5080,7 +5930,7 @@ const ACT = {
   history: () => historySheet(),
   records: () => recordsSheet(),
   palCalc: () => openPalCalc(),
-  sessionDetail: t => sessionDetail(t.dataset.id),
+  sessionDetail: t => sessionDetail(t.dataset.id, false, t.dataset.k),
   sessionView: t => { const s = S.sessions.find(x => x.id === t.dataset.id); if (s) openSummary(s, false); },
   deleteSession: t => confirmDlg('Supprimer cette séance ?', 'Elle disparaîtra de ton historique et de tes records.', 'Supprimer', true, () => { S.sessions = S.sessions.filter(x => x.id !== t.dataset.id); save(); closeSheet('summary'); rerenderSheet('history'); refresh(); toast('Séance supprimée', 'trash', 'var(--red)'); }),
   shareSession: t => shareSession(t.dataset.id),
@@ -5096,6 +5946,7 @@ const ACT = {
   exMenu: t => {
     const i = +t.dataset.i, a = S.active; if (!a) return;
     const ae = a.ex[i], ex = EXI[ae.id], acts = [];
+    acts.push({ t: 'Fiche de l’exercice', ic: 'book', fn: () => exInfo(ex.id) });
     if (ex.vid) acts.push({ t: 'Voir la démo du coach', ic: 'video', fn: () => window.open(ex.vid, '_blank', 'noopener') });
     acts.push({ t: 'Historique de l’exercice', ic: 'history', fn: () => exDetail(ex.id) });
     acts.push({ t: 'Remplacer par un autre exercice', ic: 'swap', fn: () => openPicker('replace', a.tpl, i) });
